@@ -3,6 +3,11 @@ name: ci
 on:
   push:
     branches: [main]
+  # Advisories arrive without a commit: check main every week, so it does not go
+  # red unnoticed until the next pull request. Before Dependabot, also on Mondays.
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
   pull_request:
   # The release workflow runs this first, so nothing that fails here is released.
   workflow_call:
