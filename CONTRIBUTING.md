@@ -198,9 +198,10 @@ helm lint charts/teia --strict -f charts/teia/ci/full-values.yaml
 go test -v ./charts/tests
 ```
 
-The tests render the real chart and check external ServiceAccount credentials, token rotation, flows reload and
-rejected configuration. They skip when Helm is absent; the dedicated CI job installs Helm and runs them. The
-release workflow packages the chart with the release's version and image tag; a manual workflow run does not publish.
+The tests render the real chart and check external ServiceAccount credentials, token rotation, flows reload, the
+token an Ingress needs and rejected configuration. They skip when Helm is absent; the dedicated CI job installs
+Helm and runs them. The release workflow packages the chart with the release's version and image tag; a manual
+workflow run does not publish.
 
 ## Dependency maintenance
 

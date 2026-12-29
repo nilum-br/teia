@@ -1,4 +1,7 @@
 {{- if .Values.ingress.enabled }}
+{{- if not (or (include "teia.authSecret" .) .Values.ingress.allowUnauthenticated) }}
+{{- fail "ingress.enabled publishes teia's API, UI and /metrics, and no token protects them. Set auth.existingSecret (a Secret with the key \"token\") or auth.token. If a proxy in front of the Ingress already authenticates every request, set ingress.allowUnauthenticated: true." }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

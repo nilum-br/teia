@@ -64,7 +64,8 @@ kubeconfigSecret: ""
 # When set, flows above is ignored.
 flowsConfigMap: ""
 
-# Without a token, the API and the UI are open to whoever reaches the Service.
+# Without a token, the API and the UI are open to whoever reaches the Service,
+# so the chart refuses to enable the Ingress without one.
 auth:
   # A Secret you manage, holding the token under the key "token". It turns on
   # "Authorization: Bearer <token>" for the API, the UI and /metrics.
@@ -107,8 +108,12 @@ service:
   port: 8080
   annotations: {}
 
+# Needs auth above, or the opt-out below.
 ingress:
   enabled: false
+  # Publish teia without a token, only when a proxy in front (SSO, for example)
+  # already authenticates every request, /metrics included.
+  allowUnauthenticated: false
   className: ""
   annotations: {}
   hosts:

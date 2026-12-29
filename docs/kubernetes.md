@@ -55,6 +55,19 @@ Port 8080 serves everything:
 With a token, everything else needs `Authorization: Bearer <token>`. Browsers open `/?token=<token>` once and keep a
 session cookie.
 
+Without a token, whoever reaches the Service reads all of it. An Ingress would extend that beyond the cluster, so the
+chart fails to render with `ingress.enabled: true` and neither `auth.existingSecret` nor `auth.token`. If a proxy in
+front of the Ingress already authenticates every request (SSO, for example), say so:
+
+```yaml
+ingress:
+  enabled: true
+  allowUnauthenticated: true   # the proxy authenticates; teia does not
+```
+
+That leaves teia itself open: inside the cluster, anything that reaches the Service still reads the map, unless a
+NetworkPolicy prevents it.
+
 ## Install
 
 **1. The image.** Releases publish `ghcr.io/nilum-br/teia`, the chart's default. Until the first release, build it
@@ -220,6 +233,8 @@ add the token header, and import the dashboard. The steps are in the README, und
 - **Token rotation:** changing `auth.token` through Helm restarts the pod automatically. If you manage the Secret
   with `auth.existingSecret`, update it and run `kubectl -n teia rollout restart deployment/teia`: environment
   variables are read only when the process starts. Update Grafana's data source credential too.
+- **Upgrading with an open Ingress:** a release that enabled the Ingress without a token now fails to render, and the
+  running one is left as it is. Set `auth`, or `ingress.allowUnauthenticated: true` (see [What it exposes](#what-it-exposes)).
 - **Existing permissions:** use `rbac.create: false`, `serviceAccount.create: false` and `serviceAccount.name`
   when your platform manages the reader account and its bindings. Its token still mounts for inventory. Set
   `serviceAccount.automountServiceAccountToken: false` only when in-cluster inventory is disabled.

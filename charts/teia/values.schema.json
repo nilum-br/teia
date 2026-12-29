@@ -92,6 +92,10 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
+        "allowUnauthenticated": {
+          "description": "Render the Ingress without auth.existingSecret or auth.token: something in front authenticates every request.",
+          "type": "boolean"
+        },
         "className": { "type": "string" },
         "annotations": { "type": "object" },
         "hosts": { "type": "array" },

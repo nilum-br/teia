@@ -19,7 +19,7 @@ What it runs, what it reads, the permissions it needs, and how flows files get i
 | `flows` | `{}` | Flows files, one key per file, mounted at `/etc/teia/flows`. |
 | `flowsConfigMap` | empty | A ConfigMap you manage instead, each key a flows file. |
 | `kubeconfigSecret` | empty | A Secret with one kubeconfig per remote cluster, mounted read-only at `/etc/teia/kube`, for [several clusters](../../docs/kubernetes.md#several-clusters-from-one-teia) (`config.clusters`). With clusters, the chart drops its default top-level inventory. |
-| `auth.existingSecret` / `auth.token` | empty | Turns on the API token: a Secret with the key `token`, or a token the chart stores. Empty leaves the API open. |
+| `auth.existingSecret` / `auth.token` | empty | Turns on the API token: a Secret with the key `token`, or a token the chart stores. Empty leaves the API open inside the cluster; `ingress.enabled` needs one of them. |
 | `env` / `envFrom` | empty | Extra environment, such as passwords that `config` reads with `${NAME}`. |
 | `persistence.enabled` | `false` | Persist observation history at `/var/lib/teia/history`; sets `config.history.directory`, uses `Recreate` and defaults the pod storage group to 65532. |
 | `persistence.existingClaim` | empty | Use an existing writable claim; otherwise create a retained `<release>-history` PVC. |
@@ -28,7 +28,8 @@ What it runs, what it reads, the permissions it needs, and how flows files get i
 | `serviceAccount.*` | created | Name and annotations of teia's ServiceAccount. |
 | `serviceAccount.automountServiceAccountToken` | `true` | Mount the inventory credential, including for an externally managed account. Independent of `rbac.create`. |
 | `service.*` | ClusterIP, 8080 | The Service in front of the UI, API and `/metrics`. |
-| `ingress.*` | off | An Ingress for the UI and API. |
+| `ingress.*` | off | An Ingress for the UI, API and `/metrics`. Rendering fails without a token (`auth`). |
+| `ingress.allowUnauthenticated` | `false` | Accept an Ingress without a token, when a proxy in front already authenticates every request. |
 | `serviceMonitor.*` | off | A Prometheus Operator ServiceMonitor for `/metrics`, with the token when there is one. |
 | `resources` | 50m, 64Mi requested; 512Mi limit | |
 | `podSecurityContext` / `securityContext` | non-root, read-only, no capabilities | |
@@ -47,7 +48,7 @@ Changing `auth.token` rolls out the pod. For `auth.existingSecret`, rotate the S
 so it reloads the token from its environment. Use top-level `auth`, not `config.auth.token` (rejected by the schema).
 
 CI runs strict lint with defaults and all optional resources, renders the chart, and checks account credentials,
-token rotation and flows reload behavior with `go test ./charts/tests` (requires Helm on PATH).
+token rotation, flows reload and the token an Ingress needs with `go test ./charts/tests` (requires Helm on PATH).
 
 For a real disposable-cluster check, [the candidate smoke procedure](../../docs/installation-candidate.md#exercise-helm-without-using-an-existing-cluster)
 verifies fresh install, authentication, inventory and upgrade to externally managed ServiceAccount/RBAC.
