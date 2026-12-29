@@ -16,7 +16,7 @@ function Row({ journey: j, now, onOpen, prefix, team = false }: { team?: boolean
         <span className="strand-hold"><Strand journey={j} /></span>
         <span className="strand-words">
           {alarm ? <span className={j.incoming ? 'felt' : ''}>{alarm}</span> : null}
-          <span>{other ? `Its own parts show no problem. It depends on ${j.cause?.part}, run by ${j.cause?.team ? `team ${j.cause.team}` : 'nobody teia knows'}.` : sentence(j)}{why && !other ? ` It gets in the way of “${why}”.` : ''}</span>
+          <span>{other ? `Its own parts show no problem. It depends on ${j.cause?.part}, run by ${j.cause?.team ? `team ${j.cause.team}` : 'nobody teia knows'}.` : sentence(j)}{why && !other ? ` ${why}` : ''}</span>
           <small>{who(j, now)}</small>
         </span>
       </button>

@@ -231,6 +231,25 @@ func TestEmbeddedUIByDefault(t *testing.T) {
 	}
 }
 
+// The answer page is a file beside the map's: same cache rule, same token.
+func TestAnswerPage(t *testing.T) {
+	open := Handler(newFakeEngine(), Options{})
+	for path, want := range map[string]string{"/answer.html": "TeiaAnswer.mount", "/teia-answer.js": "TeiaAnswer"} {
+		rec := get(open, path, nil)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) || rec.Header().Get("ETag") == "" || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s: status %d, ETag %q, Cache-Control %q", path, rec.Code, rec.Header().Get("ETag"), rec.Header().Get("Cache-Control"))
+		}
+	}
+	closed := Handler(newFakeEngine(), Options{Token: "s3cret"})
+	if rec := get(closed, "/answer.html", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without the token: status %d, want 401", rec.Code)
+	}
+	login := get(closed, "/?token=s3cret", nil)
+	if rec := get(closed, "/answer.html", map[string]string{"Cookie": login.Result().Cookies()[0].String()}); rec.Code != http.StatusOK {
+		t.Errorf("with the map's session: status %d, want 200", rec.Code)
+	}
+}
+
 func TestCORS(t *testing.T) {
 	const grafana = "https://grafana.example.com"
 	tests := []struct {

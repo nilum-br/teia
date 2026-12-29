@@ -1,6 +1,7 @@
 # Who arrives at teia, and what they need
 
-A proposal, not the product. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
+A proposal. Its first level is now in teia, at its own address: see [the answer page](../docs/answer.md). The journey
+page and the shorter map header are not. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
 see the flows does not know whether things are fine, what matters, or where to start. The screens are in the
 [gallery](README.md), under "Levels".
 
@@ -98,7 +99,7 @@ and it may also be tiresome. It is one of the things to test.
 |---|---|---|
 | Journeys | `journey` or a similar label | Common first install: none. The page then shows where calls come in and offers to group by a label that exists |
 | Team | The label `team` | A habit, not a rule: teia has no owner field. `spec.owner` in a flows file is the calling service, not a team |
-| "Gets in the way of" | `reason` in the flows file | Only for declared calls. It is the only business language teia has |
+| "The call to … is failing" | `reason` in the flows file | Only for declared calls. It is the only business language teia has |
 | Share of calls coming in that fail | The journey's entry calls | Calls between services, not people. A journey can fail inside with none of these failing |
 | Since when | Recent changes | The last 300 changes, kept in memory: a restart or a busy day loses them, and then the page says so |
 | Since last week | Two stored rounds | History is off unless `history.directory` is set, and keeps 7 days by default, so last week is at its edge |
@@ -146,8 +147,8 @@ fails" is not answered in words on any level; the map answers it by selecting th
 
 ## Decisions for the owner
 
-1. Is the first page the answer, with the map one click away? Or does the map stay first and the answer get its own
-   address until people have tried it?
+1. Is the first page the answer, with the map one click away? **For now the map stays first** and the answer has its own
+   address, until people have tried it.
 2. What does an old `?journey=` link open: the map, as today, or level 2?
 3. Do the five words above replace "healthy" for journeys everywhere, the map and the API included, or only here?
 4. Is `team` the official label for who runs a part, or should it be configurable like the journey label?

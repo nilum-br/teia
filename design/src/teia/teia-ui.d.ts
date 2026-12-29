@@ -21,6 +21,11 @@ declare module 'teia-ui' {
   };
   export default TeiaUI;
 }
+declare module 'teia-answer' {
+  // Typed where it is used: src/levels/reading.ts.
+  const TeiaAnswer: unknown;
+  export default TeiaAnswer;
+}
 declare module 'teia-ui?raw' {
   const source: string;
   export default source;

@@ -5,7 +5,7 @@ export default defineProtoConfig({
   specs: {
     system: 'Design system',
     screens: 'Screens',
-    levels: 'Levels for a CTO, a manager and a tech lead (not in the product)',
+    levels: 'Levels for a CTO, a manager and a tech lead (the answer is in teia, the rest is not)',
     proposals: 'Proposals (not in the product)',
   },
   audit: {
