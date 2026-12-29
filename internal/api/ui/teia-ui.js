@@ -2392,20 +2392,43 @@ header:is([data-squeeze="3"], [data-squeeze="4"]) .ring > span { position: absol
       layerFrame.append(sv('circle', { class: 'frame-health ' + why.health, cx: fr.x0 + 26, cy: fr.y0 + 27, r: 6 }));
       const name = sv('text', { class: 'frame-name', x: fr.x0 + 42, y: fr.y0 + 32 });
       const f0 = state.filters, single = f0.journeys.length === 1 && !activeFacets(f0).length && !f0.journeys[0].startsWith('from:');
-      name.textContent = single ? f0.journeys[0] : scopeName();
+      name._full = single ? f0.journeys[0] : scopeName();
       layerFrame.append(name);
       const stats = [...(single ? ['journey'] : []), `${st.parts}${scope.truncated ? '+' : ''} parts`];
       if (st.rate > 0) stats.push(`entry calls ${fmtRate(st.rate)}/s`);
       if (st.p95 > 0) stats.push(latencyText(st, true));
       if (st.rate > 0) stats.push(errorText(st, true));
       const line = sv('text', { class: 'frame-stats num', x: fr.x0 + 42, y: fr.y0 + 50 });
-      line.textContent = stats.join(' · ');
-      const hint = sv('title');
-      hint.textContent = `Entry-edge calls, not unique user transactions. ${errorText(st)}. ${latencyText(st)}. Health includes downstream dependencies; this is not end-to-end journey latency.`;
-      line.append(hint);
+      line._full = stats.join(' · ');
+      line._hint = `Entry-edge calls, not unique user transactions. ${errorText(st)}. ${latencyText(st)}. Health includes downstream dependencies; this is not end-to-end journey latency.`;
       layerFrame.append(line);
+      fitFrameText();
       // the ports
       for (const c of f.chips) drawPort(c, fr);
+    }
+
+    // fitFrameText ends the frame's name and numbers at its edge; what was cut
+    // is in the title.
+    function fitFrameText() {
+      if (!state.frameBox) return;
+      const room = state.frameBox.x1 - state.frameBox.x0 - 58;
+      const width = text => text.getComputedTextLength ? text.getComputedTextLength() : text.textContent.length * 7;
+      for (const text of layerFrame.querySelectorAll('.frame-name, .frame-stats')) {
+        const full = text._full, letters = [...full];
+        text.textContent = full;
+        const cut = width(text) > room;
+        if (cut) {
+          let low = 0, high = letters.length;
+          while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+            text.textContent = letters.slice(0, middle).join('').trimEnd() + '…';
+            if (width(text) <= room) low = middle; else high = middle - 1;
+          }
+          text.textContent = letters.slice(0, low).join('').trimEnd() + '…';
+        }
+        const hint = [cut ? full : '', text._hint].filter(Boolean).join('. ');
+        if (hint) { const title = sv('title'); title.textContent = hint; text.append(title); }
+      }
     }
 
     // scopeName says what the filters keep, for the frame and announcements.
@@ -2545,6 +2568,7 @@ header:is([data-squeeze="3"], [data-squeeze="4"]) .ring > span { position: absol
       renderReasons();
       applyHighlight();
       renderEdgeLabel();
+      fitFrameText();
       applyView();
       renderSeam(); // last: it hides cards by class and copies their measured names
       fitHeader();
