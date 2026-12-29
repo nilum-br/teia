@@ -1,0 +1,32 @@
+{
+  "name": "teia-design",
+  "private": true,
+  "description": "teia's design system, screens and proposals, drawn with the real map component. Never shipped with teia.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=26.12.0"
+  },
+  "scripts": {
+    "gallery": "proto dev --open",
+    "typecheck": "tsc --noEmit",
+    "check": "proto check",
+    "build": "proto build",
+    "view": "vite preview --outDir dist-proto --port 4401 --strictPort",
+    "screens": "node scripts/screens.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@protohq/cli": "0.3.9",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

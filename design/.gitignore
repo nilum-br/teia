@@ -1,0 +1,8 @@
+node_modules/
+/dist-proto/
+/screens/
+# Proto's local state: locks, temporary files, pending uploads, captures
+proto/review/*.lock
+proto/review/*.tmp
+proto/review/.pending/
+.proto/

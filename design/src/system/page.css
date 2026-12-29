@@ -1,0 +1,69 @@
+/* The gallery's own pages. Every value is one of the component's tokens
+   (proto.canvas.tsx sets them on the page), and docs/design.md's rules hold. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }
+body { font: 13px/1.45 "teia-plex", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.teia-host { height: 100%; min-width: 0; }
+.screen { height: 100vh; height: 100dvh; min-height: 420px; position: relative; }
+.prototype-failure { position: fixed; inset: auto 0 0; z-index: 100; margin: 0; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--failing); color: var(--err-text); }
+
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+.page.wide { max-width: 1600px; }
+.page h1 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0 0 6px; }
+.page h2 { font-size: 15px; font-weight: 600; margin: 36px 0 4px; }
+.page h3 { font-size: 13px; font-weight: 600; margin: 0; }
+.page p { margin: 0 0 12px; max-width: 72ch; color: var(--ink-2); }
+.page code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; color: var(--ink); overflow-wrap: anywhere; }
+.page a { color: var(--accent); }
+.muted { color: var(--muted); }
+.scroll-x { overflow-x: auto; }
+
+table.tokens { border-collapse: collapse; width: 100%; min-width: 660px; text-align: left; margin-top: 8px; }
+.tokens th, .tokens td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tokens th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.tokens td.use { color: var(--ink-2); min-width: 200px; }
+.swatch { display: flex; align-items: center; gap: 10px; }
+.swatch i { flex: none; width: 44px; height: 28px; border: 1px solid var(--line-2); border-radius: 6px; display: grid; place-items: center; }
+.swatch i b { width: 20px; height: 12px; border-radius: 2px; }
+.swatch small { display: block; font-size: 12px; color: var(--muted); }
+
+.type-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.type-row > :nth-child(2) { overflow-wrap: anywhere; }
+.type-row small { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 24px 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+.icons li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.icons .on-grid { grid-row: span 2; width: 76px; height: 76px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+.icons .on-grid .grid { stroke: var(--line); stroke-width: .06; }
+.icons .on-grid .pad { stroke: var(--line-2); stroke-width: .1; fill: none; }
+.icons .sizes { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.icons small { color: var(--muted); font-size: 12px; }
+
+.specimen { margin: 12px 0 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.specimen > div { position: relative; overflow: hidden; }
+.captions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; margin: 14px 0 0; }
+.captions dt { font-weight: 600; }
+.captions dd { margin: 2px 0 0; color: var(--ink-2); }
+
+.off-screen { position: absolute; left: -10000px; top: 0; width: 1440px; height: 900px; overflow: hidden; }
+.parts { display: grid; gap: 0; margin-top: 8px; }
+.part { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(200px, 1fr); gap: 8px 28px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.part p { margin: 2px 0 0; }
+.part-host { min-width: 0; overflow-x: auto; }
+.missing { color: var(--err-text); }
+
+.panel-stage { min-height: 100vh; padding: 16px; background: var(--grafana-canvas); }
+.panel-frame { height: 520px; max-width: 100%; border: 1px solid var(--line-2); border-radius: 2px; background: var(--grafana-panel); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; }
+.panel-frame > p { margin: 0; padding: 8px 12px; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 48px; }
+  .part { grid-template-columns: minmax(0, 1fr); }
+  .panel-stage { padding: 8px; }
+  table.tokens { min-width: 0; }
+  .tokens th:nth-child(2), .tokens td.use { display: none; }
+  .swatch { flex-direction: column; align-items: start; gap: 4px; }
+}

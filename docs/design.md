@@ -43,6 +43,8 @@ differs keeps a heavy outline; what did not change is muted. The "+" and the das
 - The map stays where people last saw it. A new round moves no card when a call appears or goes away, and a new
   component takes a free row instead of pushing others; only another view (filters, grouping, an investigation)
   or **Reset** lays the map out again. Two captures compared side by side share one layout.
+- Nothing covers what the map says: a value leaves every arrowhead in sight, the notice at the top keeps clear of the
+  cards when the map is fitted, and a name keeps as many letters as its room allows at every zoom.
 - One sans-serif family, tabular numbers, small radii (6 px on cards, 1 px inside icons).
 - No decorative motion, glow, blur, gradients, dot-grid backgrounds, uppercase eyebrow labels, colored side
   stripes or icons in colored tiles. The traffic dots move only when **Flow** is on, and Flow starts off when the system asks for reduced motion.
@@ -64,6 +66,9 @@ differs keeps a heavy outline; what did not change is muted. The "+" and the das
   sentence together.
 - **Plain words.** Name the component, the source and the rule. No hype, no exclamation marks, no "smart".
 - **An empty state says what will appear and what to do.** The empty map draws the grammar it will use.
+
+The [design gallery](../design/README.md) shows the component in every state, its tokens and controls, and proposals
+that are not in the product.
 
 `internal/api/design-rules.test.mjs` checks the rules a stylesheet can break: health colors only on health states,
 dashes only on what is only declared, none of the excluded decoration, and the grammar's contrast in every theme.

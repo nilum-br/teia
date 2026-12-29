@@ -1,0 +1,54 @@
+/* Proposals keep the map's grammar: solid is seen, dashed is only declared,
+   hatched is where teia cannot see, + is seen and not declared. */
+.proposal-note { font-size: 12px; color: var(--muted); }
+.choice { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: transparent; cursor: pointer; font-weight: 500; text-align: left; }
+.choice:hover { background: var(--panel-2); }
+.choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 13%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.mark { flex: none; color: var(--ink-2); vertical-align: middle; }
+
+.seam-ends { display: flex; justify-content: space-between; gap: 16px; margin: 20px 0 6px; }
+.seam-ends span:last-child { text-align: right; }
+.seam-ends b { display: block; font-weight: 600; }
+.seam { position: relative; height: 640px; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.seam-side { position: absolute; inset: 0; pointer-events: none; }
+.seam-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none; }
+.seam-line::after { content: ""; position: absolute; left: -4px; bottom: 0; width: 9px; height: 26px; border-radius: 2px; background: var(--ink); }
+.seam input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.seam:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seam-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; margin-top: 20px; }
+.seam-lists ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; justify-items: start; }
+
+.shore { margin-top: 20px; }
+.shore-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 1.4fr) minmax(190px, 1fr); }
+.shore-head > * { padding: 0 14px 8px; color: var(--muted); font-size: 12px; }
+.shore-row + .shore-row { margin-top: 6px; }
+/* Traffic teia follows is a plain band; it turns to hatch where sight ends, and the coast moves out when a component is opened. */
+.shore-in { display: grid; align-content: center; gap: 2px; padding: 8px 14px; background: var(--card); border: 1px solid var(--line-2); border-right: 0; border-radius: 6px 0 0 6px; }
+.shore-in small, .shore-band small, .shore-out small { color: var(--muted); font-size: 12px; }
+.shore-band { position: relative; border: solid var(--ink-2); border-width: 0 0 0 3px; display: grid; }
+.shore-band.opened { border-width: 0 3px 0 0; background: var(--card); box-shadow: none; }
+.shore-band.opened .name { background: none; }
+.shore-band svg.fill { width: 100%; height: 100%; display: block; }
+.shore-band .name { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 10px; border-radius: 6px; background: var(--bg); }
+.shore-out { display: grid; align-content: center; gap: 4px; padding: 8px 0 8px 14px; }
+.shore-total { font-size: 15px; color: var(--ink); }
+
+.ledger { margin-top: 16px; }
+.ledger-row { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) minmax(210px, 320px); gap: 4px 20px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ledger-row small { display: block; color: var(--muted); font-size: 12px; }
+.ledger-row svg { width: 100%; height: 30px; display: block; overflow: visible; }
+.ledger-days { color: var(--muted); font-size: 12px; }
+.ledger-days > :nth-child(2) { display: flex; justify-content: space-between; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 12px; }
+.key li { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 760px) {
+  .seam { height: 420px; }
+  .shore-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 14px; }
+  .shore-head { display: none; }
+  .shore-in { border-radius: 6px 6px 0 0; border-right: 1px solid var(--line-2); }
+  .shore-band { border-width: 3px 0 0; }
+  .shore-band.opened { border-width: 0 0 3px; }
+  .shore-out { padding-left: 0; }
+  .ledger-row { grid-template-columns: minmax(0, 1fr); }
+}
