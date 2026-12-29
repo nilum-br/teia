@@ -316,6 +316,12 @@ and the lab mounts it into Grafana. If `docker pull` itself fails, your Docker E
 fix that in Docker, or pull through a buildx builder that trusts it
 (`docker buildx build --builder <that builder> --load -t <image> -f <file with "FROM image"> .`).
 
+**A lab name reaches a company server.** Docker copies the host's DNS search domains into containers, so on a company
+network or VPN `prometheus` can resolve to `prometheus.<company domain>`, a real server. Every lab service sets
+`dns_search: ["."]` to prevent it, and a new service must too. To check a container:
+`docker compose -f lab/compose.yaml exec web cat /etc/resolv.conf` must not list your company's domains. Your own
+Compose files with generic service names need the same line.
+
 **A port is already in use** (`port is already allocated`, `address already in use`). Move it with the variables in
 the table above, or find who holds it: `lsof -i :3480` (macOS, Linux), `ss -ltnp | grep 3480` (Linux),
 `Get-NetTCPConnection -LocalPort 3480 | Select-Object OwningProcess` (PowerShell).

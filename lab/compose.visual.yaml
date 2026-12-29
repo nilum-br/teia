@@ -8,6 +8,7 @@ services:
       dockerfile: lab/visual/Dockerfile
     init: true
     shm_size: 1gb
+    dns_search: ["."] # as in compose.yaml
     labels:
       teia.ignore: "true"
     environment:
