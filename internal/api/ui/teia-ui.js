@@ -2543,7 +2543,7 @@ button.label:hover { border-color: var(--accent); }
       // The "+" of a line seen but not declared keeps the middle of its line.
       if (state.snap.drift) for (const g of shown) if (g._edge.state === 'ghost') { const p = mid(g); obstacles.push({ x0: p.x - 10, x1: p.x + 10, y0: p.y - 10, y1: p.y + 10 }); }
       // A value may not hide which way a line points, its own or another's.
-      const arrows = shown.map(g => arrowBox({ x: samples(g)[48][0], y: samples(g)[48][1] }, g._width));
+      const arrows = shown.map(g => arrowBox({ x: samples(g)[48][0], y: samples(g)[48][1] }, g._width)).map(a => ({ ...a, x0: a.x0 - 3 }));
       const spotsOf = g => { const pts = samples(g); return [24, 20, 28, 16, 32, 12, 36, 8, 40, 5, 43].map(i => ({ x: pts[i][0], y: pts[i][1] })); };
       const pin = (tag, g, w, at) => {
         tag.setAttribute('transform', `translate(${at.x - w / 2},${at.y})`);
@@ -2572,15 +2572,17 @@ button.label:hover { border-color: var(--accent); }
         if (e.reasons.length || !text) continue;
         const tag = sv('g', { class: 'value-tag' });
         tag._edge = e;
-        const label = sv('text', { x: 7, y: 3.5 });
+        const label = sv('text', { x: 4, y: 3.5 });
         label.textContent = text;
         tag.append(label);
         layerReasons.append(tag);
-        const w = Math.ceil(label.getComputedTextLength ? label.getComputedTextLength() : text.length * 5.6) + 14;
+        const w = Math.ceil(label.getComputedTextLength ? label.getComputedTextLength() : text.length * 5.6) + 8;
         tag.insertBefore(sv('rect', { x: 0, y: -8, width: w, height: 16, rx: 3 }), label);
-        // On a line too short for both, the value sits just above it.
+        // On a line too short for both, the value sits just above it. Only the
+        // words need room: the padding around them may touch a card's margin,
+        // or a gap between two cards would be too narrow for most values.
         const spots = spotsOf(g), lift = 10 + 3.5 * g._width;
-        const at = placeTag([...spots, ...spots.map(p => ({ x: p.x, y: p.y - lift }))], w, 16, [...obstacles, ...arrows], { strict: true });
+        const at = placeTag([...spots, ...spots.map(p => ({ x: p.x, y: p.y - lift }))], w - 6, 16, [...obstacles, ...arrows], { strict: true });
         if (!at) { tag.remove(); continue; }
         obstacles.push(at.box);
         pin(tag, g, w, at);
