@@ -2412,16 +2412,17 @@ header:is([data-squeeze="3"], [data-squeeze="4"]) .ring > span { position: absol
     function fitFrameText() {
       if (!state.frameBox) return;
       const room = state.frameBox.x1 - state.frameBox.x0 - 58;
+      const width = text => text.getComputedTextLength ? text.getComputedTextLength() : text.textContent.length * 7;
       for (const text of layerFrame.querySelectorAll('.frame-name, .frame-stats')) {
         const full = text._full, letters = [...full];
         text.textContent = full;
-        const cut = text.getComputedTextLength() > room;
+        const cut = width(text) > room;
         if (cut) {
           let low = 0, high = letters.length;
           while (low < high) {
             const middle = Math.ceil((low + high) / 2);
             text.textContent = letters.slice(0, middle).join('').trimEnd() + '…';
-            if (text.getComputedTextLength() <= room) low = middle; else high = middle - 1;
+            if (width(text) <= room) low = middle; else high = middle - 1;
           }
           text.textContent = letters.slice(0, low).join('').trimEnd() + '…';
         }
