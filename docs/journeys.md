@@ -154,6 +154,8 @@ On the standalone page, the filters go in the address bar, so a view is a link:
 - `?journeyKey=team` names journeys after the `team` label;
 - `?seam=50` opens [Declared vs seen](investigation.md#declared-vs-seen) with the seam in the middle.
 
+[Journeys in words](answer.md) lists every journey with its state and links to these views.
+
 In Grafana, the panel's **Journey** option takes a value or a dashboard variable such as `${journey}`. "All", or a
 variable left unresolved, shows the whole map. The lab dashboard has a Journey variable.
 Selections made on the panel itself are remembered locally per dashboard/panel; they do not automatically update

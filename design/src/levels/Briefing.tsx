@@ -22,7 +22,7 @@ export function Briefing({ scene }: { scene: LevelScene }) {
         <h1>{said.first}</h1>
         {said.rest ? <p className="lead">{said.rest}</p> : null}
         {bad.length ? <Item title="What is wrong">{bad.map(j => (
-          <div className="para" key={j.name}><p><Name j={j} /> is {j.state}. {felt(j)} {sentence(j)} {purpose(j) ? <>It gets in the way of “{purpose(j)}”. </> : null}</p><p className="margin">{who(j, now)}</p></div>
+          <div className="para" key={j.name}><p><Name j={j} /> is {j.state}. {felt(j)} {sentence(j)} {purpose(j)}</p><p className="margin">{who(j, now)}</p></div>
         ))}</Item> : null}
         <Item title="What teia does not know">
           <div className="para"><p>{sight(reading)}</p><p className="margin">{reading.sourcesDown.length ? 'A source is down.' : 'Every source answered.'}</p></div>

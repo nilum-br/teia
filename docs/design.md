@@ -31,6 +31,11 @@ cannot see first-hand stays on both sides: silence and blindness look the same. 
 the names, like tracked changes: underlined is only after, struck through is only before, and `~` changed. What
 differs keeps a heavy outline; what did not change is muted. The "+" and the dashes keep their meaning there too.
 
+The [answer page](answer.md) draws a journey as a **strand**, with the same grammar: a solid mark is seen first-hand, a
+hatched one is a blind spot, a dashed one is only declared, and a thread between them is dashed only when every call it
+stands for is only declared. A part in trouble is taller and carries a cross or an exclamation mark. Its headline is
+set at 28 px and the line under it at 20 px, sizes the map does not have, because it is read from further away.
+
 ## Rules for changes
 
 - Color is for health, selection and focus. Health is a component's, teia's own (its connection, a failed

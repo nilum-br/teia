@@ -260,7 +260,10 @@ details summary { cursor: pointer; color: var(--accent); font-size: 12px; margin
 .scope .clear { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
 .filter-panel { position: absolute; z-index: 30; left: 12px; top: 104px; width: min(760px, calc(100% - 24px)); max-height: min(70vh, calc(100% - 130px)); overflow: auto;
   background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px 16px; }
-.time-context { flex-basis: 100%; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.time-row { flex-basis: 100%; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.answer-link { flex: none; color: var(--ink-2); font-size: 12px; text-underline-offset: 3px; }
+.answer-link:hover { color: var(--ink); }
+.time-context { min-width: 0; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .filter-panel .top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
 .filter-panel .top input { flex: 1; height: 30px; background: var(--field); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 10px; outline: none; }
 .filter-panel .top input:focus { border-color: var(--accent); }
@@ -424,9 +427,11 @@ button.label:hover { border-color: var(--accent); }
   const ICON_ATTRS = 'viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"';
   const uiIcon = paths => `<svg ${ICON_ATTRS} aria-hidden="true">${paths}</svg>`;
 
+  const LOGO = '<svg viewBox="0 0 20 20" fill="none" stroke-linejoin="miter" aria-hidden="true"><path d="M10 1.5V18.5M2.64 5.75L17.36 14.25M2.64 14.25L17.36 5.75" stroke="#5b94ff" stroke-opacity=".7" stroke-width=".9"/><path d="M10 1.5L17.36 5.75V14.25L10 18.5L2.64 14.25V5.75ZM10 5.75L13.68 7.88V12.13L10 14.25L6.32 12.13V7.88Z" stroke="#c9d0ee" stroke-width="1"/><path d="M2.64 14.25L6.32 12.13L10 14.25V10L17.36 5.75" stroke="#a9f549" stroke-width="1.8"/><circle cx="10" cy="10" r="2" fill="#a9f549" stroke="#020f59" stroke-width=".8"/></svg>';
+
   const MARKUP = `<header>
   <div class="brand">
-    <svg viewBox="0 0 20 20" fill="none" stroke-linejoin="miter" aria-hidden="true"><path d="M10 1.5V18.5M2.64 5.75L17.36 14.25M2.64 14.25L17.36 5.75" stroke="#5b94ff" stroke-opacity=".7" stroke-width=".9"/><path d="M10 1.5L17.36 5.75V14.25L10 18.5L2.64 14.25V5.75ZM10 5.75L13.68 7.88V12.13L10 14.25L6.32 12.13V7.88Z" stroke="#c9d0ee" stroke-width="1"/><path d="M2.64 14.25L6.32 12.13L10 14.25V10L17.36 5.75" stroke="#a9f549" stroke-width="1.8"/><circle cx="10" cy="10" r="2" fill="#a9f549" stroke="#020f59" stroke-width=".8"/></svg>
+    ${LOGO}
     <b>teia</b>
   </div>
   <div class="cluster" id="clusterBox" role="group" aria-label="Cluster" hidden>
@@ -462,7 +467,7 @@ button.label:hover { border-color: var(--accent); }
       </div>
     </div>
   </div>
-  <div class="time-context" id="timeContext"></div>
+  <div class="time-row"><div class="time-context" id="timeContext"></div><a class="answer-link" id="answerLink" hidden>Journeys in words</a></div>
 </header>
 <nav class="scope" id="scope" aria-label="Filters"></nav>
 <div class="filter-panel" id="filterPanel" role="dialog" aria-label="Filter the map" hidden></div>
@@ -4230,9 +4235,20 @@ button.label:hover { border-color: var(--accent); }
     function refreshApiLinks() {
       if (opts.api) app.querySelectorAll('[data-api]').forEach(a => a.setAttribute('href', apiURL(a.dataset.api)));
     }
+    // renderAnswerLink leads to teia's page that says the same in words, for
+    // the cluster, theme and journey label on the map. Only teia's own page
+    // has it: a dashboard cannot know where teia is served.
+    function renderAnswerLink() {
+      if (!page || !opts.answer) return;
+      const url = new URL(opts.answer, location.href);
+      for (const [k, v] of [['cluster', state.cluster], ['theme', host.dataset.theme], ['journeyKey', state.journeyKey]]) if (v) url.searchParams.set(k, v);
+      $('#answerLink').href = url.href;
+      $('#answerLink').hidden = false;
+    }
     // renderCluster shows which cluster every number on the map comes from:
     // the one the server says it answered for, not just the one asked for.
     function renderCluster() {
+      renderAnswerLink();
       const current = state.snap?.cluster || state.cluster, names = state.clusters;
       const box = $('#clusterBox'), pick = $('#clusterPick'), name = $('#clusterName');
       box.hidden = !current && names.length < 2;
@@ -4873,7 +4889,8 @@ button.label:hover { border-color: var(--accent); }
     };
   }
 
-  const TeiaUI = { mount, core };
+  // What the answer page (teia-answer.js) shares with the map: its look.
+  const TeiaUI = { mount, core, page: { style: STYLE, logo: LOGO, loadFont } };
   if (typeof module === 'object' && module.exports) module.exports = TeiaUI;
   else global.TeiaUI = TeiaUI;
 })(typeof window !== 'undefined' ? window : globalThis);

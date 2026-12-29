@@ -197,6 +197,7 @@ has full visibility. Otherwise teia cannot tell "not happening" from "not visibl
 | `GET /api/v1/grafana/{nodes,edges,findings,sources,changes}` | flat frames for Grafana (teia panel, Node Graph, tables) |
 | `GET /metrics` | Prometheus metrics: edges, nodes, coverage, findings, sources |
 | `GET /healthz` | liveness |
+| `GET /answer.html` | [journeys in words](answer.md), a second page of the built-in UI |
 | `GET /` | built-in UI (`teia serve --ui-dir DIR` serves it from disk while you work on it) |
 
 Answers built from a round (`snapshot`, `graph`, `findings`, `coverage`, `journeys`, `operations` and the Grafana
