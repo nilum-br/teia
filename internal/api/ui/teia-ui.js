@@ -2501,13 +2501,13 @@ button.label:hover { border-color: var(--accent); }
     }
     if (!fontSettled) fontWaiters.add(remeasure);
 
-    function drawWhy(g, list) {
+    function drawWhy(g, list, { short = false } = {}) {
       g.replaceChildren();
       if (!list.length) return;
       const r = list[0];
       g.setAttribute('class', 'why-tag ' + r.health);
       const text = sv('text', { x: 21, y: 4 });
-      const tag = reasonTag(r, list.length - 1);
+      const tag = short ? causeWords(r) : reasonTag(r, list.length - 1);
       text.textContent = tag.length > 30 ? tag.slice(0, 29) + '…' : tag;
       const tip = sv('title');
       tip.textContent = list.map(x => x.summary || reasonTag(x)).join('\n');
@@ -2626,8 +2626,14 @@ button.label:hover { border-color: var(--accent); }
         tag._edge = e;
         layerReasons.append(tag);
         drawWhy(tag, shownReasons);
-        const w = Number(tag.querySelector('rect')?.getAttribute('width')) || 80;
-        const at = placeTag(spotsOf(g), w, 18, obstacles);
+        const width = () => Number(tag.querySelector('rect')?.getAttribute('width')) || 80;
+        let w = width(), at = placeTag(spotsOf(g), w, 18, obstacles, { strict: true });
+        if (!at) {
+          // Cards are drawn over tags. Between two close cards the number alone
+          // stays readable; the title and the details still say the rest.
+          drawWhy(tag, shownReasons, { short: true });
+          w = width(); at = placeTag(spotsOf(g), w, 18, obstacles);
+        }
         obstacles.push(at.box);
         pin(tag, g, w, at);
       }

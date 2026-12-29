@@ -47,6 +47,27 @@ test('a value on a line leaves every arrowhead in sight', async ({ page }) => {
   expect(boxes.tags.filter(tag => boxes.arrows.some(arrow => overlaps(tag, arrow)))).toEqual([]);
 });
 
+test('the reason on a line between two close cards is not cut by them', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const snapshot = shop();
+  const slow = { cause: 'latency' as const, health: 'degraded' as const, value: 791, limit: 500, unit: 'ms', via: 'orders-db', summary: 'p95 791 ms, over 500 ms, waiting on orders-db' };
+  for (const e of snapshot.edges) { e.health = 'degraded'; e.reasons = [slow]; }
+  const root = await mountFixture(page, snapshot);
+  const boxes = await root.locator('#map').evaluate(map => {
+    const box = (e: Element) => e.getBoundingClientRect().toJSON();
+    return {
+      tags: [...map.querySelectorAll('.why-tag')].filter(t => !t.closest('.node')).map(t => ({ ...box(t.querySelector('rect')!), text: t.querySelector('text')!.textContent, title: t.querySelector('title')!.textContent })),
+      cards: [...map.querySelectorAll('.node .card')].map(box),
+    };
+  });
+  expect(boxes.tags).toHaveLength(8);
+  expect(boxes.tags.filter(tag => boxes.cards.some(card => overlaps(tag, card)))).toEqual([]);
+  for (const tag of boxes.tags) {
+    expect(tag.text).toContain('p95 791 ms');
+    expect(tag.title).toContain('orders-db');
+  }
+});
+
 test('a phone shows names people can tell apart', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const root = await mountFixture(page, shop());
