@@ -43,6 +43,10 @@ type Preset struct {
 	// rate; Failures, when set, the same grouping restricted to failures.
 	Requests func(window string) string
 	Failures func(window string) string
+	// Activity, when set, returns the bytes per second behind Requests, with
+	// the same grouping. Requests then counts new connections, and a pooled
+	// one carries calls for hours without opening another.
+	Activity func(window string) string
 	// Latency, when set, returns the q-quantile of call durations in
 	// seconds, one series per edge grouped like Requests.
 	Latency func(window string, q float64) string
@@ -109,6 +113,16 @@ func or(by, metric, window string, selectors ...string) string {
 	parts := make([]string, len(selectors))
 	for i, sel := range selectors {
 		parts[i] = fmt.Sprintf("sum by (%s) (rate(%s{%s}[%s]))", by, metric, sel, window)
+	}
+	return strings.Join(parts, " or ")
+}
+
+// bytesOr is or() for a pair of byte counters, one for each direction: a call
+// may move bytes in only one of them.
+func bytesOr(by, sent, received, window string, selectors ...string) string {
+	parts := make([]string, len(selectors))
+	for i, sel := range selectors {
+		parts[i] = fmt.Sprintf("(sum by (%[1]s) (rate(%[2]s{%[4]s}[%[5]s])) + sum by (%[1]s) (rate(%[3]s{%[4]s}[%[5]s])))", by, sent, received, sel, window)
 	}
 	return strings.Join(parts, " or ")
 }
@@ -229,6 +243,10 @@ var istioTCPPreset = &Preset{
 		return or(istioBy, "istio_tcp_connections_opened_total", w,
 			`reporter="source"`, `reporter="destination",source_workload="unknown"`)
 	},
+	Activity: func(w string) string {
+		return bytesOr(istioBy, "istio_tcp_sent_bytes_total", "istio_tcp_received_bytes_total", w,
+			`reporter="source"`, `reporter="destination",source_workload="unknown"`)
+	},
 	Map: func(m map[string]string) Result { return istioMap(m, "tcp") },
 }
 
@@ -305,6 +323,9 @@ var linkerdTCPPreset = &Preset{
 	Detect:      `tcp_open_total{direction="outbound",peer="dst",dst_namespace!=""}`,
 	Requests: func(w string) string {
 		return fmt.Sprintf(`sum by (%s) (rate(tcp_open_total{direction="outbound",peer="dst"}[%s]))`, linkerdBy, w)
+	},
+	Activity: func(w string) string {
+		return bytesOr(linkerdBy, "tcp_write_bytes_total", "tcp_read_bytes_total", w, `direction="outbound",peer="dst"`)
 	},
 	Map: func(m map[string]string) Result { return linkerdMap(m, "tcp") },
 }

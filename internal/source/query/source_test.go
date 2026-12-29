@@ -187,3 +187,19 @@ func TestFailingErrorsQueryKeepsTheEdges(t *testing.T) {
 		t.Errorf("edges kept, failures unknown, the source says why: %+v %q", obs.Edges, obs.Message)
 	}
 }
+
+func TestSeriesAtZeroAreNotCalls(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"status":"success","data":{"resultType":"vector","result":[
+			{"metric":{"from":"web","to":"orders"},"value":[1700000000,"1"]},
+			{"metric":{"from":"web","to":"retired"},"value":[1700000000,"0"]}]}}`)
+	}))
+	defer srv.Close()
+	obs, err := New("custom", Config{URL: srv.URL, Dialect: Prometheus, Query: "requests", From: "from", To: "to"}).Discover(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(obs.Edges) != 1 || obs.Edges[0].To != "orders" {
+		t.Errorf("edges = %+v, want only web->orders", obs.Edges)
+	}
+}

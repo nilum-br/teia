@@ -61,8 +61,12 @@ persistence:
 config:
   interval: 60s        # metade das consultas do padrão, para começar com calma
   sources:
-    kubernetes: {}
+    kubernetes:
+      namespaces: [loja]   # os namespaces das aplicações do piloto
 ```
+
+Escolha os namespaces: sem isso, o teia lê quase todos, e ferramentas como Istio e Argo CD, que também usam a label
+`app.kubernetes.io/part-of`, podem aparecer como se fossem jornadas. Quem tem tráfego medido entra no mapa mesmo fora da lista.
 
 Sem Ingress no piloto: o acesso é por `port-forward`, para quem já tem acesso ao cluster.
 
@@ -97,6 +101,9 @@ a quem cuida do Prometheus se a carga mudou. Se pesar, aumente `interval`.
 Para as telas fazerem sentido a um gestor, os serviços precisam dizer de que jornada e de que time são. Se já existe
 uma label como `app.kubernetes.io/part-of`, o teia usa. Outra label serve com `?journeyKey=nome-da-label` no endereço.
 Veja [journeys.md](journeys.md). O time vem da label `team`.
+
+Com **Istio sem sidecar (ambient)**, só há erro e latência onde existe um waypoint. Sem ele, o Istio informa conexões:
+o teia desenha as chamadas, mas diz "cannot tell" em vez de dizer se a jornada funciona.
 
 ## 5. Conferir se ele diz a verdade
 
@@ -158,8 +165,10 @@ Apague também a imagem do registro e as telas salvas.
 
 ## O que já foi testado neste guia
 
-- **Testado** do passo 2 ao 4 e no 8, em um cluster descartável de um nó (k3s, Kubernetes 1.37, Helm 4.3.1), com três
-  serviços de exemplo, métricas no formato do Istio e um Prometheus: imagem, instalação, `helm test`, `port-forward`,
-  token, permissões, `detect`, histórico e remoção.
-- **Não testado:** envio a um registro (a imagem foi carregada direto no nó), Tempo, Loki, NetworkPolicy, um cluster
-  com muitos serviços e um ambiente de cliente.
+- **Testado** do passo 2 ao 4 e no 8, em clusters descartáveis de um nó (k3s, Kubernetes 1.37, Helm 4.3.1), com três
+  serviços de exemplo e um Prometheus: imagem, instalação, `helm test`, `port-forward`, token, permissões, `detect`,
+  histórico e remoção.
+- **Testado com Istio 1.32.2 de verdade:** com sidecar, e sem sidecar (ambient) com e sem waypoint. Chamadas e erros
+  bateram com o Prometheus; a latência apareceu, mas não foi comparada.
+- **Não testado:** envio a um registro (a imagem foi carregada direto no nó), Linkerd, Tempo, Loki, NetworkPolicy, um
+  cluster com muitos serviços e um ambiente de cliente.

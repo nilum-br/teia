@@ -98,6 +98,9 @@ func TestEveryPresetAndProbeQueryTakesASelector(t *testing.T) {
 		if p.Failures != nil {
 			check(p.Name+" failures", p.Failures(w.promql))
 		}
+		if p.Activity != nil {
+			check(p.Name+" activity", p.Activity(w.promql))
+		}
 		if p.Latency != nil {
 			check(p.Name+" latency", p.Latency(w.promql, 0.95))
 		}
