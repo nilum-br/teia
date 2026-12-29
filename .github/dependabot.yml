@@ -45,6 +45,22 @@ updates:
         patterns: [react, react-dom, "@types/react", "@types/react-dom"]
         update-types: [major]
 
+  # The design gallery: development only, never shipped with teia.
+  - package-ecosystem: npm
+    directory: /design
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps(design)
+    groups:
+      design:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
