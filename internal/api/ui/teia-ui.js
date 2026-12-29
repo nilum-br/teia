@@ -1015,6 +1015,22 @@ button.label:hover { border-color: var(--accent); }
     return { x: best.x, y: best.y, box: best.box };
   }
 
+  // arrowBox is the room an arrowhead takes at the end of a line that runs
+  // into a card from the left; the marker grows with the line's width.
+  function arrowBox(tip, lineWidth) {
+    const size = 7 * lineWidth;
+    return { x0: tip.x - size, x1: tip.x, y0: tip.y - size / 2, y1: tip.y + size / 2 };
+  }
+
+  // overviewLabel says how a card's name is drawn when zoomed out: its size on
+  // screen and how many characters fit. A small card uses smaller text and a
+  // little of the gap beside it; what is left of the gap still shows the arrow.
+  function overviewLabel(cardWidth, taken = 0) {
+    const small = cardWidth < 84;
+    const room = small ? cardWidth + 8 : cardWidth - 12;
+    return { small, size: small ? 10 : 12, max: Math.max(3, Math.floor(room / (small ? 5.8 : 7)) - taken) };
+  }
+
   // cardSubtitle is the second line of a card: what it is, then the golden
   // signals it has (traffic, latency, errors). When that does not fit, what
   // it is goes first: the icon and the details already say it.
@@ -1724,7 +1740,7 @@ button.label:hover { border-color: var(--accent); }
     } catch { return null; }
   }
 
-  const core = { sanitize, signature, indexSnapshot, nodeSignals, labelKeys, buildView, matcher, layered, steadyLayout, provenanceText, autoGroupKey, AUTO_GROUP_NODES, particleBudget, safeApiBase, categoryOf, cardSubtitle, fmtMs, fmtSec, fmtBytes, reasonTag, compact, placeTag, parseJourney, journeyOf, scopeSnapshot, scopePins, journeyWhy, journeyNames, scopeOf, facetsOf, facetValues, journeyKeyOf, JOURNEY_KEYS, filtersFromParams, filtersToParams, filterLabel, filtersActive, emptyFilters, journeyPorts, packColumn, frameLayout, scopeStats, TECH, CATEGORY, SIGNAL, REASON };
+  const core = { sanitize, signature, indexSnapshot, nodeSignals, labelKeys, buildView, matcher, layered, steadyLayout, provenanceText, autoGroupKey, AUTO_GROUP_NODES, particleBudget, safeApiBase, categoryOf, cardSubtitle, fmtMs, fmtSec, fmtBytes, reasonTag, compact, placeTag, arrowBox, overviewLabel, parseJourney, journeyOf, scopeSnapshot, scopePins, journeyWhy, journeyNames, scopeOf, facetsOf, facetValues, journeyKeyOf, JOURNEY_KEYS, filtersFromParams, filtersToParams, filterLabel, filtersActive, emptyFilters, journeyPorts, packColumn, frameLayout, scopeStats, TECH, CATEGORY, SIGNAL, REASON };
   function operationsOf(value) {
     if (!value || value.version !== 1 || value.mode !== 'operation' || !Array.isArray(value.scopes) || !Array.isArray(value.sources)) return undefined;
     const scopes = value.scopes.filter(s => s && typeof s.id === 'string' && typeof s.operation === 'string' && typeof s.entryService === 'string' &&
@@ -2455,6 +2471,7 @@ button.label:hover { border-color: var(--accent); }
         g._d = d; g._samples = null; g._mid = null;
       }
       const w = e.requestRate > 0 ? 1.3 + Math.min(2.2, Math.log10(1 + e.requestRate * 4) * 1.1) : 1.2;
+      g._width = w;
       g._line.setAttribute('stroke-width', w.toFixed(2));
       g._line.setAttribute('marker-end', `url(#arrow-${e.state === 'stale' ? 'ghost' : e.health})`);
     }
@@ -2509,6 +2526,8 @@ button.label:hover { border-color: var(--accent); }
       const shown = [...edgeEls.values()].filter(g => g.style.display !== 'none');
       // The "+" of a line seen but not declared keeps the middle of its line.
       if (state.snap.drift) for (const g of shown) if (g._edge.state === 'ghost') { const p = mid(g); obstacles.push({ x0: p.x - 10, x1: p.x + 10, y0: p.y - 10, y1: p.y + 10 }); }
+      // A value may not hide which way a line points, its own or another's.
+      const arrows = shown.map(g => arrowBox({ x: samples(g)[48][0], y: samples(g)[48][1] }, g._width));
       const spotsOf = g => { const pts = samples(g); return [24, 20, 28, 16, 32, 12, 36, 8, 40, 5, 43].map(i => ({ x: pts[i][0], y: pts[i][1] })); };
       const pin = (tag, g, w, at) => {
         tag.setAttribute('transform', `translate(${at.x - w / 2},${at.y})`);
@@ -2543,7 +2562,9 @@ button.label:hover { border-color: var(--accent); }
         layerReasons.append(tag);
         const w = Math.ceil(label.getComputedTextLength ? label.getComputedTextLength() : text.length * 5.6) + 14;
         tag.insertBefore(sv('rect', { x: 0, y: -8, width: w, height: 16, rx: 3 }), label);
-        const at = placeTag(spotsOf(g), w, 16, obstacles, { strict: true });
+        // On a line too short for both, the value sits just above it.
+        const spots = spotsOf(g), lift = 10 + 3.5 * g._width;
+        const at = placeTag([...spots, ...spots.map(p => ({ x: p.x, y: p.y - lift }))], w, 16, [...obstacles, ...arrows], { strict: true });
         if (!at) { tag.remove(); continue; }
         obstacles.push(at.box);
         pin(tag, g, w, at);
@@ -2639,6 +2660,15 @@ button.label:hover { border-color: var(--accent); }
     function wake() { if (!raf && animating()) { last = 0; raf = requestAnimationFrame(frame); } }
 
     // ------------------------------------------------------------- interaction
+    // The notice over the map's top left corner. fit() asks for it before it
+    // knows the final zoom, to keep the cards clear of it.
+    function renderMapHelp(k) {
+      const compactView = k < 0.85, denseView = k < 0.12 && nodeEls.size > 200;
+      $('#mapHelp').hidden = !(compactView || state.autoGroup) || !nodeEls.size;
+      $('#mapHelp span').textContent = state.autoGroup ? `Grouped by ${state.autoGroup}: ${state.snap.nodes.length} components are too many to draw one by one. Open a group, or choose No grouping.`
+        : denseView ? `${nodeEls.size} components and ${edgeEls.size} connections: group, search or focus to read their names.` : 'Overview. Select a component to see its evidence.';
+    }
+
     function applyView() {
       const { x, y, k } = state.view;
       viewport.setAttribute('transform', `translate(${x},${y}) scale(${k})`);
@@ -2646,26 +2676,28 @@ button.label:hover { border-color: var(--accent); }
       const denseView = k < 0.12 && nodeEls.size > 200;
       viewport.classList.toggle('compact', compactView);
       viewport.classList.toggle('dense', denseView);
-      $('#mapHelp').hidden = !(compactView || state.autoGroup) || !nodeEls.size;
-      $('#mapHelp span').textContent = state.autoGroup ? `Grouped by ${state.autoGroup}: ${state.snap.nodes.length} components are too many to draw one by one. Open a group, or choose No grouping.`
-        : denseView ? `${nodeEls.size} components and ${edgeEls.size} connections: group, search or focus to read their names.` : 'Overview. Select a component to see its evidence.';
+      renderMapHelp(k);
       for (const [id, g] of nodeEls) {
         const n = currentView.nodes.get(id), title = g._parts.title;
         const mark = DIFF_MARK[diffOf(n)] || '';
         const prefix = mark;
-        const glyphRoom = n.health === 'failing' || n.health === 'degraded' ? 2 : 0;
-        const max = compactView ? Math.max(3, Math.floor((NODE_W * k - 12) / 7) - prefix.length - glyphRoom) : 17 - mark.length;
+        const small = compactView && overviewLabel(NODE_W * k).small;
+        const glyphRoom = !small && (n.health === 'failing' || n.health === 'degraded') ? 2 : 0;
+        const label = overviewLabel(NODE_W * k, prefix.length + glyphRoom);
+        const max = compactView ? label.max : 18 - mark.length;
         const name = denseView ? n.title : n.title.length > max ? n.title.slice(0, max - 1) + '…' : n.title;
         title.textContent = prefix + name;
         const shift = compactView && glyphRoom ? 7 / k : 0;
-        title.setAttribute('x', compactView ? shift : -NODE_W / 2 + 60);
+        title.setAttribute('x', compactView ? shift : -NODE_W / 2 + 46);
         title.setAttribute('y', compactView ? 4 / k : -3);
         title.setAttribute('text-anchor', compactView ? 'middle' : 'start');
-        title.style.fontSize = compactView ? `${12 / k}px` : '14px';
+        title.style.fontSize = compactView ? `${label.size / k}px` : '14px';
         // Health is a shape as well as a colour at every zoom: zoomed out, the
         // card's triangle or cross moves next to the name, at screen size.
         for (const glyph of g.querySelectorAll('.glyph')) {
           if (!compactView) { glyph.setAttribute('transform', `translate(${-NODE_W / 2 + 33},9)`); continue; }
+          // A small card has no room beside its name: the mark sits on its corner.
+          if (small) { glyph.setAttribute('transform', `translate(${-NODE_W / 2},${-NODE_H / 2 - 3 / k}) scale(${0.8 / k})`); continue; }
           const w = title.getComputedTextLength ? title.getComputedTextLength() : name.length * 7 / k;
           glyph.setAttribute('transform', `translate(${Math.max(-NODE_W / 2 + 8 / k, shift - w / 2 - 10 / k)},${-0.5 / k}) scale(${1 / k})`);
         }
@@ -2704,7 +2736,14 @@ button.label:hover { border-color: var(--accent); }
       const left = 16, right = 64, bottom = 58;
       let top = 24;
       let k = Math.max(0.05, Math.min(state.frameBox ? 1.1 : 1.25, (r.width - left - right) / (x1 - x0), (r.height - top - bottom) / (y1 - y0)));
-      if (k < 0.85) { top = 48; k = Math.max(0.05, Math.min(k, (r.height - top - bottom) / (y1 - y0))); }
+      renderMapHelp(k);
+      const help = $('#mapHelp');
+      if (!help.hidden) {
+        // Below the notice, however many lines it wraps to, with room for the
+        // reasons that sit on top of a card.
+        top = Math.min(r.height / 3, Math.max(48, help.getBoundingClientRect().bottom - r.top + 8 + 16 * Math.min(1, k)));
+        k = Math.max(0.05, Math.min(k, (r.height - top - bottom) / (y1 - y0)));
+      }
       state.view = { k, x: left + (r.width - left - right - (x1 - x0) * k) / 2 - x0 * k, y: top + (r.height - top - bottom - (y1 - y0) * k) / 2 - y0 * k };
       state.userMoved = false;
       applyView();
