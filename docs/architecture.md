@@ -199,6 +199,10 @@ has full visibility. Otherwise teia cannot tell "not happening" from "not visibl
 | `GET /healthz` | liveness |
 | `GET /` | built-in UI (`teia serve --ui-dir DIR` serves it from disk while you work on it) |
 
+Answers built from a round (`snapshot`, `graph`, `findings`, `coverage`, `journeys`, `operations` and the Grafana
+frames) carry an `ETag`. A client that sends it back in `If-None-Match` gets an empty `304` until the next round.
+Browsers do this on their own; pollers save the download by doing the same.
+
 Finding changes (`finding.opened`, `finding.resolved`) carry the finding's `id`, so the two can be matched when
 several rules share a subject. Health changes are reported against the last known state: a round without rates
 (`unknown`) is silent, and `failing → unknown → failing` alerts once.

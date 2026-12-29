@@ -77,8 +77,11 @@ func (c *roundCache) account(id string, n int) {
 }
 
 // serve answers r with compute's value for round s, from the cache when
-// the client takes gzip.
+// the client takes gzip, or 304 when the client already has this round.
 func (c *roundCache) serve(w http.ResponseWriter, r *http.Request, log *slog.Logger, s model.Snapshot, compute func() any) {
+	if notModified(w, r, roundOf(s)) {
+		return
+	}
 	if !acceptsGzip(r) {
 		writeJSON(w, log, compute())
 		return
@@ -104,8 +107,28 @@ func (c *roundCache) serve(w http.ResponseWriter, r *http.Request, log *slog.Log
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Encoding", "gzip")
-	w.Header().Set("Vary", "Accept-Encoding")
 	_, _ = w.Write(e.gz)
+}
+
+// notModified sets the headers that let a client keep an answer until the
+// next round, and answers 304 when it already has the one named by tag. The
+// tag is weak: gzipped and plain answers share it. Nothing is reused without
+// asking, and shared caches keep nothing, since the map may need a token.
+func notModified(w http.ResponseWriter, r *http.Request, tag string) bool {
+	tag = `"` + tag + `"`
+	w.Header().Set("ETag", "W/"+tag)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Vary", "Accept-Encoding")
+	for _, header := range r.Header.Values("If-None-Match") {
+		for have := range strings.SplitSeq(header, ",") {
+			have = strings.TrimSpace(have)
+			if have == "*" || strings.TrimPrefix(have, "W/") == tag {
+				w.WriteHeader(http.StatusNotModified)
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // acceptsGzip reports whether the client takes a gzipped answer.
