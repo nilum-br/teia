@@ -2480,6 +2480,7 @@ button.label:hover { border-color: var(--accent); }
       applyHighlight();
       renderEdgeLabel();
       applyView();
+      renderSeam(); // last: it hides cards by class and copies their measured names
     }
     if (!fontSettled) fontWaiters.add(remeasure);
 
@@ -4435,6 +4436,8 @@ button.label:hover { border-color: var(--accent); }
       renderSeamBar(sides);
       seam.scale = '';
       placeSeam(); dimSeam();
+      const focused = root.activeElement?.closest?.('.node, .edge, .port');
+      if (focused?.matches(':focus-visible')) seam.twins.get(focused)?.classList.add('focus');
     }
     function twinOf(g, cls, type, id) {
       const t = g.cloneNode(true);

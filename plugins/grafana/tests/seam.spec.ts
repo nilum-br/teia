@@ -75,6 +75,35 @@ test('a new round keeps the seam and every card where they were', async ({ page 
   expect(await places(page)).toMatchObject(before);
 });
 
+test('a font that arrives late changes neither side, the focus nor an open list', async ({ page }) => {
+  await page.addInitScript(() => {
+    history.replaceState(null, '', '?seam=100');
+    const load = FontFace.prototype.load;
+    FontFace.prototype.load = function () {
+      return new Promise((resolve, reject) => { (window as Window & { releaseFont?: () => void }).releaseFont = () => { load.call(this).then(resolve, reject); }; });
+    };
+  });
+  await mountFixture(page, snapshot());
+  await expect(seam(page)).toHaveAttribute('aria-valuenow', '100');
+  await expect(page.locator(card('mail'))).toBeHidden();
+  await page.getByText('1 declared, not seen').last().click();
+  // A card under the flows files' side shows its keyboard focus on its copy.
+  await page.keyboard.press('Tab');
+  await page.locator(card('web')).focus();
+  await expect(page.locator('#seamFlows .node.focus')).toHaveCount(1);
+
+  const drawn = await page.locator(card('web')).evaluateHandle(g => g.querySelector('.why-tag, title')!.firstChild);
+  await page.evaluate(() => (window as Window & { releaseFont?: () => void }).releaseFont!());
+  await page.waitForFunction(old => !old!.isConnected, drawn); // the cards were measured again
+  await expect(page.locator(card('mail'))).toBeHidden();
+  const titles = (side: string) => page.locator(`${side} .node .title`).evaluateAll(all => all.map(t => t.outerHTML).sort());
+  const map = await titles('#viewport');
+  for (const title of await titles('#seamFlows')) expect(map).toContain(title);
+  await expect(page.locator('#seamFlows .node.focus')).toHaveCount(1);
+  await expect(page.locator(card('web'))).toBeFocused();
+  await expect(page.locator('.seam-list[data-side="flows"]')).toHaveAttribute('open', '');
+});
+
 test('does not say a call is gone when its caller is a blind spot', async ({ page }) => {
   const data = snapshot();
   data.nodes[1] = node('orders', { visibility: 'partial' });
