@@ -11,6 +11,7 @@ Nothing here ships: not in the binary, the image, the Grafana panel or a release
 | [`DESIGN.md`](DESIGN.md) | The tokens, checked against the component by `internal/api/design-tokens.test.mjs` |
 | `src/system` | Design system: colour, type, icons, the map's grammar, controls, empty states |
 | `src/screens` | The page and the Grafana panel, state by state |
+| `src/levels` | A proposal for who arrives at teia: an answer, a journey, then the map. **Not in the product**; the research and the open decisions are in [`levels.md`](levels.md) |
 | `src/proposals` | Ideas that are **not in the product**, each on its own |
 | `src/teia` | Mounts the component, answers its requests from fixtures, reads its stylesheet |
 | `src/fixtures` | The invented data |
