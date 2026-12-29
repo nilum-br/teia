@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const { core } = createRequire(import.meta.url)('./ui/teia-ui.js');
-const { sanitize, signature, indexSnapshot, nodeSignals, labelKeys, buildView, matcher, layered, steadyLayout, provenanceText, particleBudget, safeApiBase, categoryOf, cardSubtitle, fmtMs, fmtSec, fmtBytes, reasonTag, compact, placeTag, parseJourney, journeyOf, scopeSnapshot, scopePins, journeyWhy, journeyNames, scopeOf, facetsOf, filtersFromParams, filtersToParams, filterLabel, journeyKeyOf, journeyPorts, packColumn, frameLayout, scopeStats } = core;
+const { sanitize, signature, indexSnapshot, nodeSignals, labelKeys, buildView, matcher, layered, steadyLayout, provenanceText, particleBudget, safeApiBase, categoryOf, cardSubtitle, fmtMs, fmtSec, fmtBytes, reasonTag, compact, placeTag, arrowBox, overviewLabel, parseJourney, journeyOf, scopeSnapshot, scopePins, journeyWhy, journeyNames, scopeOf, facetsOf, filtersFromParams, filtersToParams, filterLabel, journeyKeyOf, journeyPorts, packColumn, frameLayout, scopeStats } = core;
 
 const node = (id, extra = {}) => ({ id, kind: 'service', health: 'healthy', visibility: 'full', sources: [], ...extra });
 const edge = (from, to, extra = {}) => ({ from, to, state: 'ok', health: 'healthy', declared: true, observed: true, requestRate: 1, errorRate: 0, signals: ['traces'], sources: [], ...extra });
@@ -600,6 +600,23 @@ describe('reasons', () => {
   it('can be searched with why:', () => {
     const v = view(snap([node('api', { reasons: [slow] }), node('db')], []));
     assert.deepEqual([...v.nodes.values()].filter(matcher('why:latency')).map(n => n.id), ['api']);
+  });
+});
+
+describe('arrowBox', () => {
+  it('grows with the line, and ends at its tip', () => {
+    assert.deepEqual(arrowBox({ x: 100, y: 50 }, 2), { x0: 86, x1: 100, y0: 43, y1: 57 });
+  });
+});
+
+describe('overviewLabel', () => {
+  it('uses smaller text and a little of the gap on a small card', () => {
+    assert.deepEqual(overviewLabel(44), { small: true, size: 10, max: 8 });
+    assert.deepEqual(overviewLabel(140), { small: false, size: 12, max: 18 });
+  });
+  it('leaves room for a mark, but never less than three characters', () => {
+    assert.equal(overviewLabel(140, 2).max, 16);
+    assert.equal(overviewLabel(10, 2).max, 3);
   });
 });
 
