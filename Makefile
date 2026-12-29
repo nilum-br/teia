@@ -1,5 +1,5 @@
 # Convenience targets. Everything runs in containers, so Go and Node are optional.
-GO_IMAGE   ?= golang:1.27.2
+GO_IMAGE   ?= golang:1.27.5
 # The image the lab builds the panel with (lab/compose.yaml, teia-panel).
 NODE_IMAGE ?= node:26.12.0-trixie
 # Keep in sync with the golangci-lint version in .github/workflows/ci.yml.
@@ -33,7 +33,7 @@ test:            ## vet and unit tests
 
 # make check runs what CI runs, on Linux and macOS. On Windows, run it from WSL
 # (or Git Bash with make installed), or run the same steps from PowerShell:
-#   docker run --rm -v "${PWD}:/src" -w /src golang:1.27.2 sh -c 'test -z "$(gofmt -l cmd internal lab)" && go vet ./... && go mod tidy -diff && (cd lab/demo && go mod tidy -diff) && go test -race ./...'
+#   docker run --rm -v "${PWD}:/src" -w /src golang:1.27.5 sh -c 'test -z "$(gofmt -l cmd internal lab)" && go vet ./... && go mod tidy -diff && (cd lab/demo && go mod tidy -diff) && go test -race ./...'
 #   docker run --rm -v "${PWD}:/src" -w /src golangci/golangci-lint:v2.14.0 golangci-lint run ./...
 #   docker run --rm -v "${PWD}:/repo" -w /repo -v teia-panel-node-modules:/repo/plugins/grafana/node_modules node:26.12.0-trixie sh -c 'node --test internal/api/teia-ui.test.mjs internal/api/ui-integration-audit.test.mjs && cd plugins/grafana && npm exec --yes --package=npm@12.2.0 -- npm ci && npm run typecheck && npm run lint && npm run test:ci'
 check: check-go check-ui ## everything CI checks: gofmt, vet, golangci-lint, go mod tidy, race tests, UI and panel tests
