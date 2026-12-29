@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/nilum-br/teia/internal/model"
+	"github.com/nilum-br/teia/internal/source"
 )
 
 // Tech is a technology teia recognises: its category drives the icon, its
@@ -211,7 +212,7 @@ func techFromImage(image string) (Tech, bool) {
 // teia.tech label, the protocol other services use to reach it (db.system,
 // messaging.system), its container image, and the workload shape inventory
 // reports (Kubernetes jobs). It also turns "unknown" kinds into the kind the
-// technology implies.
+// technology implies, or else the one its traffic shows (see servesOrCalls).
 func ApplyTech(g *Graph) {
 	inbound := map[string][]string{}
 	for _, e := range g.Edges {
@@ -229,6 +230,33 @@ func ApplyTech(g *Graph) {
 			n.Kind = t.Kind
 		}
 	}
+	for id := range servesOrCalls(g) {
+		if n := g.Nodes[id]; n != nil && (n.Kind == model.KindUnknown || n.Kind == "") && !source.IsAddressID(id) {
+			n.Kind = model.KindService
+		}
+	}
+}
+
+// servesOrCalls lists the nodes whose observed traffic is that of a service:
+// they call something, or they answer HTTP or gRPC and report it themselves.
+// Metrics and inventories name workloads without saying what they are, and a
+// journey only follows the calls of services. A flows file alone proves no
+// traffic, and a bare address may be anything, so neither counts.
+func servesOrCalls(g *Graph) map[string]bool {
+	ids := map[string]bool{}
+	for _, e := range g.Edges {
+		if !e.Observed {
+			continue
+		}
+		ids[e.From] = true
+		if to := g.Nodes[e.To]; to != nil && to.Visibility == model.VisibilityFull {
+			switch strings.ToLower(e.Protocol) {
+			case "http", "http2", "https", "grpc":
+				ids[e.To] = true
+			}
+		}
+	}
+	return ids
 }
 
 func detectTech(n *model.Node, protocols []string) (Tech, bool) {

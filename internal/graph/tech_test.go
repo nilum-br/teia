@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/nilum-br/teia/internal/model"
+	"github.com/nilum-br/teia/internal/source"
 )
 
 func TestApplyTech(t *testing.T) {
@@ -102,6 +103,46 @@ func TestVendorImagesAreKnownTechs(t *testing.T) {
 	for image, id := range vendorImages {
 		if _, ok := techs[id]; !ok {
 			t.Errorf("vendorImages[%q] = %q is not a known technology", image, id)
+		}
+	}
+}
+
+// Istio, service graph metrics and Kubernetes name workloads but not what
+// they are. Without a kind, a journey would not follow their calls.
+func TestTrafficTellsAServiceFromAnUnknown(t *testing.T) {
+	results := []Result{
+		result("kubernetes", "kubernetes", source.Observation{Nodes: []source.NodeObservation{
+			{ID: "web"}, {ID: "stock"}, {ID: "idle"}, {ID: "store"}, {ID: "planned"},
+			{ID: "orders-db", Labels: map[string]string{"image": "postgres:18"}},
+		}}),
+		result("istio", "prometheus", source.Observation{
+			Nodes: []source.NodeObservation{{ID: "web", SelfReported: true}, {ID: "stock", SelfReported: true}, {ID: "orders-db", SelfReported: true}},
+			Edges: []source.EdgeObservation{
+				{From: "web", To: "stock", Protocol: "http"},
+				{From: "web", To: "orders-db", Protocol: "tcp"},
+				{From: "web", To: "store", Protocol: "tcp"},
+				{From: "ip:192.0.2.7", To: "web", Protocol: "http"},
+			},
+		}),
+		result("declared", "declared", source.Observation{Edges: []source.EdgeObservation{{From: "planned", To: "web", Declared: true}}}),
+	}
+	g := Build(results, nil, nil)
+	ApplyTech(g)
+	for id, want := range map[string]model.NodeKind{
+		"web":          model.KindService,  // it calls
+		"stock":        model.KindService,  // it answers HTTP and reports it
+		"orders-db":    model.KindDatabase, // its image says more than its traffic
+		"store":        model.KindUnknown,  // plain TCP, seen only by its caller
+		"idle":         model.KindUnknown,  // no traffic at all
+		"planned":      model.KindUnknown,  // only a file says it calls
+		"ip:192.0.2.7": model.KindUnknown,  // an address nobody could name
+	} {
+		n := g.Nodes[id]
+		if n == nil {
+			t.Fatalf("%s is not on the map", id)
+		}
+		if n.Kind != want {
+			t.Errorf("%s: kind %s, want %s", id, n.Kind, want)
 		}
 	}
 }
