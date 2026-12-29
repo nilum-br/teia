@@ -1,6 +1,7 @@
 # Maintainers review every change: main requires a code owner's approval, and
 # an author cannot approve their own pull request, so each maintainer reviews
-# the other's. The owner may skip the approval, never the required checks.
+# the other's. The owner may merge past the rules, always through a
+# pull request.
 # CODE_OF_CONDUCT.md points here for reports.
 #
 # The @nilum-br/teia-maintainers team will replace the individual owners below

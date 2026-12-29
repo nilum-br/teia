@@ -115,13 +115,13 @@ spec:
         - name: flows
           configMap:
             name: {{ include "teia.flowsConfigMap" . }}
+            optional: true
         {{- if .Values.kubeconfigSecret }}
         - name: kubeconfigs
           secret:
             secretName: {{ .Values.kubeconfigSecret }}
             defaultMode: 0440
         {{- end }}
-            optional: true
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

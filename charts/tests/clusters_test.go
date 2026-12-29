@@ -91,3 +91,25 @@ config:
 		t.Fatalf("kubeconfig Secret mounted read-only: mount %v, volume %v", mounted, found)
 	}
 }
+
+// A missing flows ConfigMap leaves teia without declared flows; a missing
+// kubeconfig Secret must stop the pod instead of silently losing clusters.
+func TestOnlyTheFlowsVolumeIsOptional(t *testing.T) {
+	for name, values := range map[string]string{
+		"one cluster":      "flowsConfigMap: team-flows\n",
+		"several clusters": "flowsConfigMap: team-flows\nkubeconfigSecret: teia-kubeconfigs\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			volumes := nested(render(t, values)["Deployment"], "spec", "template", "spec", "volumes").([]any)
+			for _, v := range volumes {
+				volume := v.(map[string]any)
+				if got := nested(volume, "configMap", "optional") == true; got != (volume["name"] == "flows") {
+					t.Errorf("volume %v: ConfigMap optional = %v", volume["name"], got)
+				}
+				if nested(volume, "secret", "optional") != nil {
+					t.Errorf("volume %v: a missing Secret would go unnoticed", volume["name"])
+				}
+			}
+		})
+	}
+}
