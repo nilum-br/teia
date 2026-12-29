@@ -12,7 +12,7 @@ filesystem, with no Linux capabilities. teia does **not** install:
 
 - a CRD, an operator or an admission webhook;
 - a DaemonSet, an agent, or a sidecar in your workloads;
-- a database or a volume: the map lives in memory and is rebuilt from your telemetry within one round (30 s by
+- a database or, by default, a volume: the map lives in memory and is rebuilt from your telemetry within one round (30 s by
   default) after a restart.
 
 | The chart creates | What for |
@@ -23,9 +23,13 @@ filesystem, with no Linux capabilities. teia does **not** install:
 | ConfigMap `teia-flows` | the flows files (unless you bring your own) |
 | ServiceAccount, ClusterRole, ClusterRoleBinding | read-only inventory (below) |
 | Secret `teia-auth` (optional) | the API token, when the chart is given one |
+| PersistentVolumeClaim `teia-history` (optional) | the history, with `persistence.enabled` |
 | Ingress, ServiceMonitor (optional) | when enabled |
 
-`helm uninstall` removes all of it. Nothing is left behind: no CRDs, no volumes.
+`helm uninstall` removes all of it, with two exceptions: the history volume, when `persistence.enabled` is on (the chart
+keeps the claim `teia-history` so an uninstall does not lose data), and a token Secret you created yourself. Both hold
+or open names of your services, so delete them when you are done. To try teia for a week or two and remove it, follow the
+[pilot guide (Português)](pilot-guide.md).
 
 ## What it reads, and what it needs
 
