@@ -6,9 +6,9 @@ import { HatchDefs, Mark } from './Marks';
 
 // What stays unknown, and what would change it. A datastore calls nobody: what
 // teia misses there is who else connects, and it can ask only PostgreSQL today.
-const UNKNOWN: Record<string, { now: string; then?: string }> = {
-  service: { now: 'Anything else it calls is unknown.', then: 'With an SDK, a sidecar or an eBPF probe, teia would see what it calls. Nobody can say yet what that is.' },
-  database: { now: 'Who else connects to it is unknown.', then: 'With a monitoring login, teia would list every client connected to it, known or not.' },
+const UNKNOWN: Record<string, { now: string; seen?: string }> = {
+  service: { now: 'Anything else it calls is unknown.', seen: 'With an SDK, a sidecar or an eBPF probe, teia would see what it calls. Nobody can say yet what that is.' },
+  database: { now: 'Who else connects to it is unknown.', seen: 'With a monitoring login, teia would list every client connected to it, known or not.' },
   cache: { now: 'Who else uses it is unknown, and teia has no explorer for it yet.' },
   queue: { now: 'Who else uses it is unknown, and teia has no explorer for it yet.' },
 };
@@ -44,11 +44,11 @@ export function Shoreline({ open }: { open: string[] }) {
                 <svg className="fill" aria-hidden="true"><HatchDefs id={`${hatch}-${r.id}`} />
                   <rect x="0" y="0" width="100%" height="100%" rx="2" fill={isOpen ? 'none' : `url(#${hatch}-${r.id})`} />
                 </svg>
-                <div className="name"><b>{r.id}</b>{UNKNOWN[r.kind].then ? <button type="button" className="choice" aria-pressed={isOpen} aria-label={`What if teia could see inside ${r.id}?`} onClick={() => toggle(r.id)}>{isOpen ? 'If it were seen' : 'What if?'}</button> : null}</div>
+                <div className="name"><b>{r.id}</b>{UNKNOWN[r.kind].seen ? <button type="button" className="choice" aria-pressed={isOpen} aria-label={`What if teia could see inside ${r.id}?`} onClick={() => toggle(r.id)}>{isOpen ? 'If it were seen' : 'What if?'}</button> : null}</div>
               </div>
               <div className="shore-out">
                 {r.declared.length ? <span><Mark kind="declared" /> {r.declared.join(', ')}</span> : null}
-                <small>{isOpen ? UNKNOWN[r.kind].then : r.kind === 'service' && !r.declared.length ? 'What it calls is unknown, and nothing is declared.' : UNKNOWN[r.kind].now}</small>
+                <small>{isOpen ? UNKNOWN[r.kind].seen : r.kind === 'service' && !r.declared.length ? 'What it calls is unknown, and nothing is declared.' : UNKNOWN[r.kind].now}</small>
               </div>
             </div>
           );

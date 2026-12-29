@@ -6,9 +6,9 @@
 // It opens each prototype by itself, without Proto's shell or an account, and
 // fails on a page error or on a state the component could not reach.
 import { createServer } from 'node:http';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const root = resolve(process.env.GALLERY || 'dist-proto');
@@ -16,13 +16,13 @@ const [out = 'screens', ...only] = process.argv.slice(2);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const WIDTHS = [{ name: 'desktop', width: 1440, height: 900 }, { name: 'narrow', width: 390, height: 844 }];
 
+// A request only picks one of the gallery's own files; it never becomes a path.
+const files = new Map(readdirSync(root, { recursive: true, withFileTypes: true }).filter(f => f.isFile())
+  .map(f => join(f.parentPath, f.name)).map(file => [file.slice(root.length).replaceAll('\\', '/'), file]));
 const server = createServer(async (request, response) => {
-  const { pathname } = new URL(request.url, 'http://localhost');
-  const file = join(root, normalize(pathname.endsWith('/') ? `${pathname}index.html` : pathname));
-  try {
-    const body = await readFile(file);
-    response.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
-  } catch { response.writeHead(404).end(); }
+  const file = files.get(new URL(request.url, 'http://localhost').pathname);
+  if (!file) return response.writeHead(404).end();
+  response.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(await readFile(file));
 });
 await new Promise(ready => server.listen(0, '127.0.0.1', ready));
 const base = `http://127.0.0.1:${server.address().port}`;
