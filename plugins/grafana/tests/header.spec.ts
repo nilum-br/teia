@@ -79,6 +79,30 @@ for (const [view, whole, narrowed] of [[VIEWS[0], 90, 90], [VIEWS[1], 90, 120], 
   });
 }
 
+for (const width of [1100, 1250, 1366]) {
+  test(`hides no word there is room for, once its font arrived (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 650 });
+    await page.addInitScript(() => {
+      const load = FontFace.prototype.load;
+      FontFace.prototype.load = function () {
+        return new Promise((resolve, reject) => { (window as Window & { releaseFont?: () => void }).releaseFont = () => { load.call(this).then(resolve, reject); }; });
+      };
+    });
+    const root = await openPage(page, graphFixture(), { answer: 'answer.html' } as TeiaMountOptions);
+    // The fewest steps that keep the first row whole, tried one by one.
+    const steps = () => root.locator('header').evaluate(header => {
+      const search = header.querySelector<HTMLElement>('.search')!, first = header.querySelector<HTMLElement>('.brand')!, used = header.dataset.squeeze;
+      const needed = ['0', '1', '2', '3', '4'].find(step => { header.dataset.squeeze = step; return search.offsetTop < first.offsetTop + first.offsetHeight; });
+      header.dataset.squeeze = used;
+      return { used, needed };
+    });
+    // As if the fallback font had been much wider than this one.
+    await root.locator('header').evaluate(header => { header.dataset.squeeze = '4'; });
+    await page.evaluate(() => (window as Window & { releaseFont?: () => void }).releaseFont!());
+    await expect.poll(async () => { const { used, needed } = await steps(); return used === needed; }).toBe(true);
+  });
+}
+
 test('menus open, close and give the focus back', async ({ page }) => {
   const root = await openPage(page, graphFixture());
   const live = root.locator('#liveMenuBtn'), view = root.locator('#viewBtn');

@@ -136,6 +136,7 @@ test('by team and back: a click shows at once, and teams never pass for journeys
     team.click();
     return root.querySelector('[aria-pressed="true"]')!.textContent;
   });
+  await expect(page.getByRole('button', { name: 'By team' })).toBeVisible(); // drawn: pressed does not wait
   expect(await pressed()).toBe('By team');
   await page.getByRole('link', { name: 'Shop', exact: true }).click();
   await expect(title(page)).toHaveText('Shop is failing.');

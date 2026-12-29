@@ -372,12 +372,12 @@ button.label:hover { border-color: var(--accent); }
   .toolbar .ctl .btn, .toolbar .filter-btn { padding: 0 5px; }
   .toolbar .menu-list .btn { padding: 7px 10px; }
 }
-/* The header gives up words before it takes a second line: first the round and
-   the label of Declared vs seen, then the labels of the counts, then teia's name
-   beside its mark. fitHeader sets it. */
-header[data-squeeze="3"] .brand b { display: none; }
+/* The header gives up words before it takes a second line: first the round,
+   then the label of Declared vs seen, then the labels of the counts, then teia's
+   name beside its mark. fitHeader sets it. */
+header[data-squeeze="4"] .brand b { display: none; }
 header:not([data-squeeze="0"]) .round { display: none; }
-header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+header:is([data-squeeze="3"], [data-squeeze="4"]) .ring > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container teia (max-width: 960px) {
   .search { flex: 1 1 100px; max-width: 240px; }
   .toolbar.narrowed .scope { order: 3; flex-basis: 100%; }
@@ -1977,8 +1977,8 @@ header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absol
     .seam-line:focus-visible .grip svg { outline: 2px solid var(--accent); outline-offset: 2px; }
     #stage.list-view .seam-line { display: none; }
     .seam-hidden { display: none; }
-    header:not([data-squeeze="0"]) #seamBtn { width: 30px; padding: 0; justify-content: center; }
-    header:not([data-squeeze="0"]) #seamBtn span { display: none; }
+    header:not([data-squeeze="0"], [data-squeeze="1"]) #seamBtn { width: 30px; padding: 0; justify-content: center; }
+    header:not([data-squeeze="0"], [data-squeeze="1"]) #seamBtn span { display: none; }
     #seamFlows :is(.node, .edge).focus :is(.card, .line) { stroke: var(--accent); stroke-width: 2; }
   `;
   const SEAM_ICON = '<path d="M10 2.75V17.25M13.25 10H17.25M2.75 10H3.25M6 10H6.5"/>';
@@ -2547,6 +2547,7 @@ header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absol
       renderEdgeLabel();
       applyView();
       renderSeam(); // last: it hides cards by class and copies their measured names
+      fitHeader();
     }
     if (!fontSettled) fontWaiters.add(remeasure);
 
@@ -3102,7 +3103,14 @@ header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absol
       $('#rings').replaceChildren(...items);
     }
 
+    // A longer state ("reconnecting…") may need the room of the words beside it.
+    let liveLength = 0;
     function renderLive() {
+      writeLive();
+      const length = $('#live').textContent.length;
+      if (length !== liveLength) { liveLength = length; fitHeader(); }
+    }
+    function writeLive() {
       $('#timeContext').textContent = temporalText(state.snap, opts);
       $('#timeContext').title = opts.requestedRange ? `Dashboard requests ${opts.requestedRange.from} – ${opts.requestedRange.to}. Collection time is not the age of the original measurement.` : 'Collection time is not the age of the original measurement. A source lookback is its query window.';
       const l = $('#live');
@@ -3261,7 +3269,7 @@ header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absol
     function fitHeader() {
       const bar = $('header'), search = $('.search'), first = [...bar.children].find(e => e.offsetHeight);
       if (!first) return; // not laid out yet
-      for (const step of ['0', '1', '2', '3']) {
+      for (const step of ['0', '1', '2', '3', '4']) {
         bar.dataset.squeeze = step;
         if (search.offsetTop < first.offsetTop + first.offsetHeight) break;
       }
