@@ -447,7 +447,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
 .crumbs a { color: var(--ink-2); flex: none; text-underline-offset: 3px; }
 .crumbs a:hover { color: var(--ink); }
 .crumbs b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
-.bar .main { height: auto; min-height: 30px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.bar .main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; height: auto; min-height: 30px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .walk { position: relative; padding: 8px 0 4px; }
 .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .steps { position: relative; display: flex; align-items: center; gap: 56px; }
@@ -623,7 +623,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
     const opened = state.journey || state.from; // one journey, or the list of all
     const at = { head: box(), first: box(), top: box(), rows: box(), asks: box(), since: box(), crumbs: el('nav', { 'aria-label': 'Breadcrumb', class: 'crumbs' }), steps: box(), facts: box() };
     const status = el('span', { class: 'status' }), heard = el('span', { class: 'only-heard', role: 'status' });
-    const whole = el('a', { class: 'btn' }, 'Whole map');
+    const whole = el('a', { class: opened ? 'btn main' : 'btn' }, 'Whole map');
     const copyBtn = el('button', { type: 'button', class: 'btn', onclick: copy }, 'Copy as text'), byHand = el('div', { class: 'by-hand', hidden: true });
     const pick = el('select', { class: 'btn', 'aria-label': 'Cluster', onchange: () => setCluster(pick.value) }), cluster = el('label', { hidden: true }, 'Cluster', pick);
     const find = el('input', { type: 'search', autocomplete: 'off', spellcheck: 'false', oninput: () => { state.find = find.value; render(); } });
