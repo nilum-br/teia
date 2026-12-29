@@ -46,7 +46,9 @@ async function open(page: Page, answers: Answers = {}, query = '') {
     w.push = data => streams.at(-1)!.dispatchEvent(new MessageEvent('snapshot', { data: JSON.stringify(data) }));
     w.drop = () => { streams.at(-1)!.readyState = 0; streams.at(-1)!.onerror?.(); };
   });
-  const base = process.env.TEIA_URL || 'http://localhost:8480';
+  // Every request is answered here, so no server is needed. Browsers allow the
+  // clipboard only over HTTPS or on localhost, never on http://teia:8080.
+  const base = 'http://localhost:8480';
   await page.route(`**${prefix}**`, route => {
     const url = new URL(route.request().url()), path = url.pathname.slice(prefix.length);
     if (!path.startsWith('api/v1/')) return route.fulfill({ path: resolve('../../internal/api/ui', path || 'index.html') });
