@@ -11,14 +11,14 @@ const source = readFileSync(new URL('./ui/teia-ui.js', import.meta.url), 'utf8')
 const { core } = createRequire(import.meta.url)('./ui/teia-ui.js');
 
 // The component's stylesheets as written (none interpolates), split into rules:
-// the page's, the investigation workspace's and the map's. Rules inside @media
+// the page's, the investigation workspace's, the map's and the seam's. Rules inside @media
 // come out with their own selector, which is all these checks need.
 const sheet = opening => {
   const start = source.indexOf(opening);
   assert.ok(start >= 0, `no stylesheet at ${opening}`);
   return source.slice(start + opening.length, source.indexOf('`;', start));
 };
-const SHEETS = ['const STYLE = `', 'style.textContent = STYLE + `', 'const SVG_CSS = `'].map(sheet);
+const SHEETS = ['const STYLE = `', 'style.textContent = STYLE + `', 'const SVG_CSS = `', 'const SEAM_CSS = `'].map(sheet);
 const rulesOf = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map(([, selector, body]) => ({ selector: selector.trim().replace(/\s+/g, ' '), body }));
 const RULES = SHEETS.flatMap(rulesOf);

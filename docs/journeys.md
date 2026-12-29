@@ -151,7 +151,8 @@ On the standalone page, the filters go in the address bar, so a view is a link:
 
 - `?journey=checkout,browse` shows both journeys;
 - `?filter=k8s.namespace:shop,health:failing` keeps what both say;
-- `?journeyKey=team` names journeys after the `team` label.
+- `?journeyKey=team` names journeys after the `team` label;
+- `?seam=50` opens [Declared vs seen](investigation.md#declared-vs-seen) with the seam in the middle.
 
 In Grafana, the panel's **Journey** option takes a value or a dashboard variable such as `${journey}`. "All", or a
 variable left unresolved, shows the whole map. The lab dashboard has a Journey variable.

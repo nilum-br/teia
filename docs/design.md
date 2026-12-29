@@ -22,6 +22,11 @@ font and theme inside a dashboard); the grammar below does not.
 The **plan line** at the top of the page counts the same marks, like a diff: declared and seen, seen but not
 declared, declared but not seen, blind spots. Each count is a button that shows only those.
 
+**Declared vs seen**, beside those counts on teia's page, draws them on the map: left of a seam what the flows files
+say, right of it what the traffic says, and the seam moves. The left is dashed throughout, because nothing there was
+measured; the right is the usual map without the calls that only a flows file knows. A declared call whose caller teia
+cannot see first-hand stays on both sides: silence and blindness look the same. Closing the view leaves the map as it was.
+
 **Compare snapshots** draws the two captures side by side with the same grammar and writes the differences on
 the names, like tracked changes: underlined is only after, struck through is only before, and `~` changed. What
 differs keeps a heavy outline; what did not change is muted. The "+" and the dashes keep their meaning there too.
