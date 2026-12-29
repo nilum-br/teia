@@ -158,7 +158,8 @@ Apague também a imagem do registro e as telas salvas.
 
 ## O que já foi testado neste guia
 
-- **Testado** com Kubernetes 1.37 e Helm 4.3.1: instalação do chart com estes valores, permissões da conta de serviço,
-  `detect`, token e remoção, com o volume que sobra.
-- **Não testado:** o pod rodando dentro do cluster, `helm test`, `port-forward` e um ambiente de cliente. O cluster do
-  teste só tinha a API; o teia rodou ao lado dela, com a conta de serviço do chart.
+- **Testado** do passo 2 ao 4 e no 8, em um cluster descartável de um nó (k3s, Kubernetes 1.37, Helm 4.3.1), com três
+  serviços de exemplo, métricas no formato do Istio e um Prometheus: imagem, instalação, `helm test`, `port-forward`,
+  token, permissões, `detect`, histórico e remoção.
+- **Não testado:** envio a um registro (a imagem foi carregada direto no nó), Tempo, Loki, NetworkPolicy, um cluster
+  com muitos serviços e um ambiente de cliente.

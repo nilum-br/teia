@@ -42,6 +42,10 @@ metadata:
 
 Datastores, queues and third parties need no label: they join the journeys whose services call them.
 
+teia follows the calls of **services**. A workload is one when a label, an annotation, a flows file or a trace says so,
+or when its traffic shows it: it calls something, or it answers HTTP or gRPC and reports that itself. If teia gets one
+wrong, name its kind with the pod annotation `teia.nilum.io/kind` or the container label `teia.kind`.
+
 Kubernetes label values cannot contain commas; structured metadata belongs in an
 [annotation](https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/). For multiple
 memberships, put a JSON array on the **pod template**, alongside any existing labels:
