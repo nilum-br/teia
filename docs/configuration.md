@@ -313,6 +313,12 @@ queries: every round is evaluated again. For large meshes, give them
 [recording rules](https://prometheus.io/docs/practices/rules/) that keep the caller, callee and cluster labels,
 and point a `queries` source at the recorded series. [Capacity](capacity.md#a-central-backend) has the numbers.
 
+When Prometheus, Loki or Tempo answers `429` or `503` with `Retry-After` (seconds or a date), teia sends it nothing
+until that time, at most 5 minutes later. Sources with the same URL and headers wait together, across clusters. A wait
+of up to 5 seconds only slows the round down, when it fits in `timeout`. A longer one is a failure: the status says
+until when, and what the source knew is treated as in [any other failure](architecture.md#sources). Without
+`Retry-After`, teia asks again next round.
+
 Why not one map: two backends that observe the **same** calls (a mesh and traces) are merged per connection, and the
 busiest observation wins, so nothing is counted twice. Two clusters observe **different** calls; merging them would
 show one cluster's numbers as the other's. Calls between clusters show as calls to an external or unknown component

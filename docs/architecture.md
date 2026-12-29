@@ -64,6 +64,10 @@ locks and capacity readings are removed. Without another source measuring health
 becomes `unknown`. The same rule applies to an edge retained between samples: it stays on the map without replaying
 its previous traffic as current.
 
+A backend that answers `429` or `503` with `Retry-After` is not asked again until then (at most 5 minutes). Requests sit
+out a wait of up to 5 seconds that fits in the round; within a longer one they fail at once and the source follows the
+rules above: `error` with its last topology when it got nothing, `degraded` when it had part of its answers.
+
 Every source is read-only and talks to systems you already run. teia ships no agent. Where the API it reads can
 do more than read, give teia a narrower door: an RBAC role for Kubernetes, a socket proxy for Docker (see
 [Docker access](sources.md#docker-access)). Every config key is in [configuration.md](configuration.md).

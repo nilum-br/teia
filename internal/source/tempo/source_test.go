@@ -1,6 +1,7 @@
 package tempo
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -89,17 +90,21 @@ func TestDeniedIsAPermissionFinding(t *testing.T) {
 
 // platform fakes Tempo with services s0..s<n-1>. Each search answers
 // "limit" traces of that service, each trace is one server span of it.
-// A search takes delay, and fails for the services in failing.
+// A search takes delay, fails for the services in failing, and is answered
+// with 429 and Retry-After for the ones in refusing.
 type platform struct {
 	services int
 	delay    time.Duration
 	failing  map[string]bool
-	mu       sync.Mutex
-	searched []string // services searched, in the order they arrived
-	limits   map[string]bool
-	inflight int
-	most     int          // the most searches running at once
-	fetched  []url.Values // the query of every trace fetch
+	refusing map[string]bool
+	// retryAfter is what refusing searches answer; a minute when empty.
+	retryAfter string
+	mu         sync.Mutex
+	searched   []string // services searched, in the order they arrived
+	limits     map[string]bool
+	inflight   int
+	most       int          // the most searches running at once
+	fetched    []url.Values // the query of every trace fetch
 }
 
 func (p *platform) serve() *httptest.Server {
@@ -135,6 +140,11 @@ func (p *platform) serve() *httptest.Server {
 			}
 			if p.failing[svc] {
 				http.Error(w, "search failed", http.StatusInternalServerError)
+				return
+			}
+			if p.refusing[svc] {
+				w.Header().Set("Retry-After", cmp.Or(p.retryAfter, "60"))
+				http.Error(w, "too many requests", http.StatusTooManyRequests)
 				return
 			}
 			var ids []string
