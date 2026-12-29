@@ -3,6 +3,11 @@ name: ci
 on:
   push:
     branches: [main]
+  # Advisories arrive without a commit: check main every week, so it does not go
+  # red unnoticed until the next pull request. Before Dependabot, also on Mondays.
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
   pull_request:
   # The release workflow runs this first, so nothing that fails here is released.
   workflow_call:
@@ -233,7 +238,9 @@ jobs:
 
   lab-e2e:
     runs-on: ubuntu-latest
-    needs: [test, grafana-panel]
+    # Not on test: its macOS runner is often unavailable, and a skipped lab-e2e
+    # counts as passed. Every test is a check of its own.
+    needs: [grafana-panel]
     timeout-minutes: 30
     env:
       COMPOSE_FILE: lab/compose.yaml
