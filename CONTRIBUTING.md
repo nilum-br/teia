@@ -16,7 +16,7 @@ Thanks for helping. Issues and pull requests are welcome in English or Portugues
 | What | When |
 |---|---|
 | Docker with Compose v2 (Docker Desktop on Windows and macOS) | always: the lab, and Go or Node in containers |
-| Go 1.27 (the `go` line in `go.mod`) | optional: every Go command below also runs in the `golang:1.27.2` image |
+| Go 1.27 (the `go` line in `go.mod`) | optional: every Go command below also runs in the `golang:1.27.5` image |
 | Node 26.12.0 and npm 12.2.0 | only to work on the Grafana panel (`plugins/grafana`); the lab builds it in a container |
 | `make` | optional: each target is a plain command, listed below |
 
@@ -37,17 +37,17 @@ Without Go, the same in a container (the volumes cache modules and builds betwee
 
 ```sh
 # bash, zsh
-docker run --rm -v "$PWD:/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.2 go test ./...
+docker run --rm -v "$PWD:/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.5 go test ./...
 ```
 
 ```powershell
 # PowerShell
-docker run --rm -v "${PWD}:/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.2 go test ./...
+docker run --rm -v "${PWD}:/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.5 go test ./...
 ```
 
 ```sh
 # Git Bash: stop it from rewriting /src and the volume paths, and pass a Windows path
-MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.2 go test ./...
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src -v teia-gomod:/go/pkg/mod -v teia-gocache:/root/.cache/go-build golang:1.27.5 go test ./...
 ```
 
 `MSYS_NO_PATHCONV=1` matters for every `docker` command in Git Bash whose arguments or environment contain a
@@ -211,13 +211,13 @@ older LTS or suppress major updates. Prereleases and unreleased Git HEADs are no
 
 | Component | Validated version |
 |---|---|
-| Go; Kubernetes SDK | 1.27.2; 0.37.1 (already current) |
+| Go; Kubernetes SDK | 1.27.5; 0.37.1 (already current) |
 | TypeScript CLI; compiler API compatibility package | 7.0.2; `@typescript/typescript6` 6.0.2 |
 | Node; npm | 26.12.0 Current; 12.2.0 |
 | Grafana SDK and lab host; React | 13.2.4; 19.3.1 |
-| Jest; Playwright | 30.5.2; 1.64.1 |
-| Webpack; webpack-cli; SWC | 5.111.1; 7.2.3; 1.16.18 |
-| ESLint; typescript-eslint; ESLint React | 10.12.0; 8.71.2; 5.27.2 |
+| Jest; Playwright | 30.5.2; 1.66.1 |
+| Webpack; webpack-cli; SWC | 5.114.1; 7.3.3; 1.16.32 |
+| ESLint; typescript-eslint; ESLint React | 10.17.0; 8.76.0; 5.30.9 |
 | Helm; setup-helm; chart test Busybox | 4.3.1; v5; 1.38.0 |
 | Redis exporter | 1.94.0 |
 
@@ -273,11 +273,20 @@ Security remediation on 15 October: **npm audit now reports zero vulnerabilities
 [sprintf-js](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) and
 [router compatibility](https://github.com/advisories/GHSA-wrjc-x8rr-h8h6) chains are removed from the installed tree,
 without downgrades, audit exclusions or incompatible router substitution. The earlier scoped
-`get-uri → basic-ftp@6.2.3` override remains, validated by a local FTP transfer. Recheck both overrides when
+`get-uri → basic-ftp` override remains (now `^6.2.4`). Recheck both overrides when
 upstream releases change. This audit covers the plugin's complete npm tree, including development dependencies;
 it does not certify the separately distributed Grafana server or its bundled libraries.
 
-Fresh `govulncheck@latest` scans found no vulnerabilities in either Go module, including the residual SDK
+Security remediation on 29 December: new advisories had reopened 48 npm findings, one in `golang.org/x/net` and six in
+the Go 1.27.4 standard library. Go moves to 1.27.5, `x/net` to 0.64.0, and these npm overrides join the ones above:
+
+| Override | Why | Remove when |
+|---|---|---|
+| `glob`, `minimatch` 11 | Jest, `test-exclude` and `fork-ts-checker-webpack-plugin` request vulnerable majors | they accept the patched majors |
+| `parse5` 8.1.1 | jsdom 26 (Jest environment) requests v7 | Jest moves to a jsdom that uses it |
+| `i18next-pseudo → i18next` 26 | it requests v19 | it accepts a patched major |
+
+The October scan results below are dated: fresh `govulncheck@latest` scans found no vulnerabilities in either Go module, including the residual SDK
 dependencies above. They are upstream API-version constraints, not known vulnerabilities identified by this scan.
 Removing them would require maintaining kubeconfig/exec authentication or the OTLP transport ourselves. Keep
 the current official SDKs and recheck their releases instead of introducing incomplete replacements.

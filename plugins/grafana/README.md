@@ -20,7 +20,7 @@ does exactly that (`teia-panel` service in `lab/compose.yaml`) and mounts `dist/
 `.npmrc` keeps `ignore-scripts=true` (supply-chain hygiene), which is why scripts call the sync explicitly instead
 of using `pre*` hooks.
 
-Use Node 26.12.0 (latest Current release in the 15 October 2026 audit), npm 12.2.0 and ESLint 10.12.0.
+Use Node 26.12.0 (latest Current release in the 15 October 2026 audit), npm 12.2.0 and ESLint 10.17.0.
 The TypeScript CLI is 7.0.2 via the official
 `@typescript/native` alias; tools needing the compiler API use `typescript` aliased to `@typescript/typescript6`
 6.0.2, following [Microsoft's migration guidance](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
@@ -50,7 +50,7 @@ the isolated Docker runner from the repository root with the lab already running
 docker compose -f lab/compose.yaml -f lab/compose.visual.yaml run --build --rm visual
 ```
 
-The runner uses Playwright 1.64.1, Node 26.12.0 and npm 12.2.0; it reuses the lab panel's installed dependencies.
+The runner uses Playwright 1.66.1, Node 26.12.0 and npm 12.2.0; it reuses the lab panel's installed dependencies.
 Screenshots of overview, node/edge details, sample evidence, journeys and grouping are written to `test-results/`
 and uploaded by CI as `visual-review`. Tests check controls stay in view, details remain closable, the selected
 node/edge endpoints are not covered by the sidebar, metric/reason labels and journey boundary ports open their
