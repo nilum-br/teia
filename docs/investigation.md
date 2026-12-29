@@ -23,6 +23,24 @@ and facet filters still apply first, and so does a [slice](journeys.md#slices-fo
 starts from the selected calls only. **Reset investigation** restores the whole map, and shared links keep
 the investigation scope and presentation.
 
+## Declared vs seen
+
+**Declared vs seen**, next to the counts at the top of teia's page, splits the map at a seam. On its left is what the
+flows files say, on its right what the traffic says, from the same snapshot and with every card in its place. Drag the
+seam, or focus it and use the arrow keys (2%), Page Up and Page Down (10%), Home and End.
+
+The bar above the map lists what one side alone knows. Choosing a call selects it and uncovers it:
+
+- **declared, not seen**: teia sees the caller first-hand, and it did not make the call in the window;
+- **declared, cannot tell**: no traffic either, but teia does not see the caller first-hand, or the call has an
+  `expectedFrequency` and is not overdue. The traffic's side keeps these calls: not seen does not mean gone;
+- **seen, not declared**: no flows file names the call.
+
+Filters, journeys, grouping, clusters, live rounds and stored observations apply as on the map, and the seam stays where
+you left it. A [slice](journeys.md#slices-follow-the-calls) holds only the calls that were made, so it has nothing that
+is only declared. A sampled operation has no declarations, so the view waits until you leave it. The address keeps the
+seam (`?seam=50`), and an exported picture shows both sides. The Grafana panel does not have this view.
+
 ## Compare snapshots
 
 Choose a **before** and an **after** capture: an exported snapshot JSON file (at most 16 MiB, 10,000

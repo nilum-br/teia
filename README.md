@@ -71,6 +71,7 @@ The map, in Grafana (`nilum-teia-panel`) or in teia's own UI, is the same compon
 - **Every kind of component:** services (errors, latency, CPU throttling, memory, restarts), relational databases (connections, sessions waiting on locks and who holds them), MongoDB, Redis (memory, clients) and queues (Kafka lag in messages and in time, consumers without progress, RabbitMQ backlog), read from the exporters you already run.
 - **Live traffic:** dots travel along each communication at its speed, and red dots are errors. Updates arrive live (Server-Sent Events, or the dashboard refresh in Grafana).
 - **Drift and visibility:** dashed means undeclared, dotted means declared but not seen; card borders say how first-hand teia's view is.
+- **Declared vs seen:** a seam across the map, with the flows files on its left and the traffic on its right. Drag it to see where the two disagree, and which calls teia cannot judge because their caller is a blind spot. On teia's page; see [docs/investigation.md](docs/investigation.md#declared-vs-seen).
 - **One [icon library](docs/icons.md):** microservices, relational and document databases, caches, Kafka streams, queues, gateways, jobs, external SaaS. The technology is detected from spans, images or labels.
 - **Journeys and filters:** show one journey on its own, in a frame, with ports where it is entered and where it leaves, and why it is red. teia finds the journey label your services already carry (`journey`, `app.kubernetes.io/part-of` or `system`). The same Filter narrows the map by any label, health, kind of component or technology. See [docs/journeys.md](docs/journeys.md).
 - **Investigation workspace:** focus on a bounded neighbourhood or a directed path and read it as a table, compare two captures with the differences marked on both maps, follow one sampled operation from traces, see how each name was resolved, and turn an undeclared communication into a reviewable contract proposal. See [docs/investigation.md](docs/investigation.md).
@@ -85,7 +86,7 @@ The map, in Grafana (`nilum-teia-panel`) or in teia's own UI, is the same compon
 | **A queue says how much waits and how far behind** | **A cache or database says how full it is** |
 | ![email-worker to order-events is amber: 1.5k messages waiting, 75 s behind, from kafka_exporter](docs/assets/screenshots/teia-queue.png) | ![catalog-cache: memory against maxmemory and clients against maxclients, from redis_exporter](docs/assets/screenshots/teia-cache-light.png) |
 
-Views are shareable links: `?journey=checkout`, `?filter=k8s.namespace:shop,health:failing`, `?group=team`, `?q=kind:database`, `?select=orders-db`, `?theme=light`, `?flow=1`, `?values=0`, `?legend=icons`.
+Views are shareable links: `?journey=checkout`, `?filter=k8s.namespace:shop,health:failing`, `?group=team`, `?q=kind:database`, `?select=orders-db`, `?theme=light`, `?flow=1`, `?values=0`, `?legend=icons`, `?seam=50`.
 
 ![The checkout journey in its frame, datastores and gateways on the right, ports to other journeys, and a headline identifying its failing dependency](docs/assets/screenshots/teia-journey.png)
 

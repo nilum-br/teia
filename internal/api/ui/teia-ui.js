@@ -1848,6 +1848,55 @@ button.label:hover { border-color: var(--accent); }
     return { comparable: true, scope, nodes, edges, counts: count([...nodes, ...edges]) };
   }
 
+  // ------------------------------------------------------------- the seam
+  // Which side of the seam knows a call: the flows files, the traffic, or both.
+  // A declared call nobody saw is the flows files' alone only when teia sees
+  // its caller first-hand and expects it in this window; otherwise silence and
+  // blindness look the same, and the answer is 'unjudged'.
+  function seamSide(e, caller) {
+    if (e.observed) return e.declared ? 'both' : 'traffic';
+    if (caller?.visibility !== 'full') return 'unjudged';
+    return e.expectedFrequencySeconds > 0 && e.frequency?.status !== 'overdue' ? 'unjudged' : 'flows';
+  }
+  function seamOf(snap) {
+    const nodes = new Map(snap.nodes.map(n => [n.id, n]));
+    const out = { both: [], traffic: [], flows: [], unjudged: [], blind: snap.nodes.filter(n => n.kind !== 'external' && n.visibility !== 'full').length };
+    for (const e of snap.edges) out[seamSide(e, nodes.get(e.from))].push(e);
+    return out;
+  }
+  Object.assign(core, { seamSide, seamOf });
+
+  const SEAM_CSS = `
+    .teia.seam-on { grid-template-rows: auto auto auto minmax(0, 1fr); }
+    .seam-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 12.5px; }
+    .seam-end { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+    .seam-end.traffic { margin-left: auto; justify-content: flex-end; }
+    .seam-end b { font-weight: 600; }
+    .seam-end > span { color: var(--ink-2); }
+    .seam-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 12px; }
+    .seam-list { position: relative; }
+    .seam-list summary { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 0; }
+    .seam-list summary svg { color: var(--ink-2); }
+    .seam-list ul { position: absolute; z-index: 25; top: 28px; left: 0; width: max-content; max-width: min(360px, 82cqw); max-height: 46cqh; overflow: auto; margin: 0; padding: 4px; list-style: none;
+      background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--shadow); }
+    .seam-end.traffic .seam-list ul { left: auto; right: 0; }
+    .seam-list li > * { display: block; width: 100%; min-height: 28px; padding: 4px 8px; text-align: left; overflow-wrap: anywhere; }
+    .seam-list button { border: 0; border-radius: 4px; background: none; cursor: pointer; }
+    .seam-list button:hover { background: var(--panel-2); }
+    .seam-line { position: absolute; z-index: 3; top: 0; bottom: 0; width: 14px; margin-left: -7px; cursor: ew-resize; touch-action: none; }
+    .seam-line::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+    .seam-line .grip { position: absolute; left: -15px; top: calc(50% - 22px); width: 44px; height: 44px; display: grid; place-items: center; }
+    .seam-line .grip svg { box-sizing: border-box; width: 24px; height: 32px; padding: 0 2px; border: 1px solid var(--ink); border-radius: 6px; background: var(--panel); color: var(--ink); }
+    .seam-line:focus-visible { outline: none; }
+    .seam-line:focus-visible::before { background: var(--accent); }
+    .seam-line:focus-visible .grip svg { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #stage.list-view .seam-line { display: none; }
+    .seam-hidden { display: none; }
+    @container teia (max-width: 480px) { #seamBtn { width: 30px; padding: 0; justify-content: center; } #seamBtn span { display: none; } }
+    #seamFlows :is(.node, .edge).focus :is(.card, .line) { stroke: var(--accent); stroke-width: 2; }
+  `;
+  const SEAM_ICON = '<path d="M10 2.75V17.25M13.25 10H17.25M2.75 10H3.25M6 10H6.5"/>';
+
   // ============================================================== mount
   function mount(host, opts = {}) {
     loadFont();
@@ -2227,6 +2276,7 @@ button.label:hover { border-color: var(--accent); }
       if (!state.fitted && view.nodes.size) state.fitted = fit();
       else applyView();
       renderInvestigation();
+      renderSeam();
     }
 
     // renderFrame draws a scope: the frame with its name, health and what
@@ -2674,6 +2724,7 @@ button.label:hover { border-color: var(--accent); }
       stage.style.setProperty('--grid-x', x + 'px');
       stage.style.setProperty('--grid-y', y + 'px');
       stage.style.setProperty('--grid-size', 24 * k + 'px');
+      placeSeam();
     }
 
     // fit returns false when there is nothing to fit or no room to fit it in.
@@ -2808,6 +2859,7 @@ button.label:hover { border-color: var(--accent); }
       for (const [id, g] of edgeEls) g.classList.toggle('dim', !!(nb && !nb.edges.has(id)));
       for (const tag of layerReasons.children) tag.classList.toggle('dim', !!(nb && !nb.edges.has(tag._edge.id)));
       layerParticles.classList.toggle('dim', !!nb);
+      dimSeam();
     }
 
     function setDrawer(open) {
@@ -3529,7 +3581,8 @@ button.label:hover { border-color: var(--accent); }
         parts.push(el('p', { class: 'explain' }, {
           ok: 'Declared in a flows file and observed in traffic: intent and reality agree.',
           ghost: 'Observed in traffic but no flows file declares it. Either the declaration is out of date, or this call was never meant to exist.',
-          stale: 'Declared, but no traffic was observed while the caller was visible. Remove it if the dependency is gone; keep it if it is rare.',
+          stale: seamSide(e, currentView.nodes.get(e.from)) === 'unjudged' ? 'Declared, but no traffic was observed. That does not mean it stopped: teia does not see the caller first-hand, or the call is expected only now and then.'
+            : 'Declared, but no traffic was observed while the caller was visible. Remove it if the dependency is gone; keep it if it is rare.',
         }[e.state]));
       }
       const kv = el('dl', { class: 'kv' });
@@ -3648,6 +3701,7 @@ button.label:hover { border-color: var(--accent); }
       }
       const pad = 50, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
       clone.querySelector('#viewport').setAttribute('transform', `translate(${pad - x0},${pad - y0})`);
+      exportSeam(clone, pad - x0, pad - y0);
       clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
       clone.setAttribute('width', w); clone.setAttribute('height', h);
       clone.setAttribute('xmlns', SVGNS);
@@ -4214,6 +4268,279 @@ button.label:hover { border-color: var(--accent); }
           }, delay);
         }
       };
+    }
+
+    // ---------------------------------------------------------------- the seam
+    // The declared map and the seen one, from the same snapshot, on the same
+    // layout: left of the seam what the flows files say, right of it what the
+    // traffic says. The right side is the map itself, clipped; the left is a
+    // light copy of the cards and lines that a declaration names, made only
+    // while the view is open. renderMap, applyView and applyHighlight each
+    // call one function here, which returns at once when it is closed.
+    // teia's page only: a dashboard panel has no room for a second reading.
+    const seam = { on: false, at: 50, mounted: false, twins: new Map(), scale: '', lists: '' };
+    const seamNum = v => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
+    const seamBtn = el('button', { type: 'button', class: 'btn', id: 'seamBtn', 'aria-pressed': 'false', 'aria-label': 'Declared vs seen', title: 'What the flows files say against what the traffic says, with a seam to drag between them', onclick: () => setSeam(!seam.on) },
+      iconSVG(SEAM_ICON), el('span', {}, 'Declared vs seen'));
+    const seamBar = el('section', { class: 'seam-bar', id: 'seamBar', 'aria-label': 'Declared and seen calls' });
+    const seamLine = el('div', { class: 'seam-line', id: 'seamLine', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-controls': 'map',
+      'aria-label': 'Seam between what the flows files say, on its left, and what the traffic says', 'aria-valuemin': '0', 'aria-valuemax': '100' }, el('span', { class: 'grip' }, iconSVG('<path d="M7 6.5L3.5 10L7 13.5M13 6.5L16.5 10L13 13.5"/>')));
+    const seamFlows = sv('g', { id: 'seamFlows' });
+    const seamSides = ['left', 'right'].map(side => {
+      const rect = sv('rect', { y: '0', height: '100%' }), clip = sv('clipPath', { id: 'teia-seam-' + side });
+      clip.append(rect);
+      return { rect, clip, g: sv('g', { class: 'seam-side', 'clip-path': `url(#teia-seam-${side})` }) };
+    });
+    seamSides[0].g.setAttribute('aria-hidden', 'true'); // the lists in the bar say what only this side knows
+    seamSides[0].g.append(seamFlows);
+
+    function setSeam(on) {
+      seam.on = on;
+      saveSeam();
+      renderSeam();
+      $('#announce').textContent = on ? 'Declared vs seen: the flows files on the left of the seam, the traffic on its right.' : 'Whole map';
+    }
+    // The address keeps the seam, so a reload and a shared link do too.
+    function saveSeam() {
+      const url = new URL(location.href);
+      if (seam.on) url.searchParams.set('seam', String(Math.round(seam.at))); else url.searchParams.delete('seam');
+      if (url.href !== location.href) history.replaceState(null, '', url);
+    }
+    function moveSeam(at) {
+      seam.at = seamNum(at);
+      seamLine.style.left = seam.at + '%';
+      seamSides[0].rect.setAttribute('width', seam.at + '%');
+      seamSides[1].rect.setAttribute('x', seam.at + '%');
+      seamSides[1].rect.setAttribute('width', 100 - seam.at + '%');
+      seamLine.setAttribute('aria-valuenow', String(Math.round(seam.at)));
+      seamLine.setAttribute('aria-valuetext', `${Math.round(seam.at)}% of the map shows the flows files, the rest the traffic`);
+    }
+
+    // mountSeam wraps the map's own viewport and unwraps it again, so closing
+    // the view leaves the very same elements where they were.
+    function mountSeam(on) {
+      if (seam.mounted === on) return;
+      seam.mounted = on;
+      app.classList.toggle('seam-on', on);
+      if (on) {
+        svg.querySelector('defs').append(...seamSides.map(s => s.clip));
+        svg.append(...seamSides.map(s => s.g));
+        seamSides[1].g.append(viewport);
+        $('main').before(seamBar);
+        stage.prepend(seamLine);
+        moveSeam(seam.at);
+        return;
+      }
+      svg.append(viewport);
+      for (const s of seamSides) { s.clip.remove(); s.g.remove(); }
+      for (const g of [...nodeEls.values(), ...edgeEls.values(), ...layerPorts.children]) g.classList.remove('seam-hidden');
+      seamFlows.replaceChildren(); seam.twins.clear();
+      seamBar.remove(); seamLine.remove();
+    }
+
+    // renderSeam follows every redraw of the map: a round, a filter, a
+    // grouping, a stored snapshot. The seam stays where it was put.
+    function renderSeam() {
+      // A sampled operation holds no declarations to compare with.
+      seamBtn.disabled = !!state.operation.id;
+      seamBtn.classList.toggle('on', seam.on);
+      seamBtn.setAttribute('aria-pressed', String(seam.on));
+      const on = seam.on && !!state.snap && !state.operation.id;
+      mountSeam(on);
+      if (!on) return;
+      const sides = seamOf({ nodes: state.investigated.snapshot.nodes, edges: state.investigated.snapshot.edges.filter(edgeVisible) });
+      const viewId = id => currentView.groupOf(id) || id;
+      const declared = new Set(), silent = new Set(sides.flows), kept = new Set();
+      for (const e of [...sides.both, ...sides.flows, ...sides.unjudged]) { declared.add(viewId(e.from)); declared.add(viewId(e.to)); }
+      // The traffic's side: the map without what only the flows files know.
+      for (const g of edgeEls.values()) {
+        const only = g._edge.members.every(m => silent.has(m) || !edgeVisible(m));
+        g.classList.toggle('seam-hidden', only);
+        if (!only) { kept.add(g._edge.from); kept.add(g._edge.to); }
+      }
+      for (const [id, g] of nodeEls) g.classList.toggle('seam-hidden', currentView.nodes.get(id).visibility === 'none' && declared.has(id) && !kept.has(id));
+      // The flows files' side: dashed, because nothing here was measured.
+      seam.twins.clear();
+      const edges = [], cards = [];
+      for (const [id, g] of edgeEls) {
+        if (g.style.display === 'none' || !g._edge.declared) continue;
+        const t = twinOf(g, 'edge s-stale h-unknown', 'edge', id);
+        t.querySelector('.line').setAttribute('marker-end', 'url(#arrow-ghost)');
+        t.querySelector('.line').setAttribute('stroke-width', '1.2');
+        edges.push(t);
+      }
+      for (const [id, g] of nodeEls) {
+        if (!declared.has(id)) continue;
+        const n = currentView.nodes.get(id), t = twinOf(g, `node kind-${n.kind} h-unknown vis-none`, 'node', id);
+        for (const measured of t.querySelectorAll('.halo, .blind, .glyph, .alert, .why-tag, title')) measured.remove();
+        t.querySelector('.sub').textContent = cardSubtitle({ ...n, requestRate: 0, latencyP95Ms: 0 });
+        cards.push(t);
+      }
+      seamFlows.replaceChildren(...seamFrame(), ...edges, ...cards);
+      renderSeamBar(sides);
+      seam.scale = '';
+      placeSeam(); dimSeam();
+    }
+    function twinOf(g, cls, type, id) {
+      const t = g.cloneNode(true);
+      for (const a of ['tabindex', 'role', 'aria-label', 'data-id']) t.removeAttribute(a);
+      t.setAttribute('class', cls);
+      t.addEventListener('click', ev => { ev.stopPropagation(); select({ type, id }); });
+      seam.twins.set(g, t);
+      return t;
+    }
+    // A filtered map has a frame, and ports where calls cross it. drawPort
+    // appends each port's lines, then its chip.
+    function seamFrame() {
+      const out = [...layerFrame.children].filter(c => !c.matches('.frame-health, .frame-stats')).map(c => c.cloneNode(true));
+      let lines = [];
+      for (const c of [...layerPorts.children]) {
+        lines.push(c);
+        const p = c.matches('.port') && [...portEls.values()].find(x => x.g === c)?.port;
+        if (!p) continue;
+        const sides = seamOf({ nodes: state.snap.nodes, edges: p.edges });
+        for (const x of lines) x.classList.toggle('seam-hidden', p.edges.length > 0 && p.edges.length === sides.flows.length);
+        if (p.edges.some(e => e.declared)) for (const x of lines) {
+          const t = twinOf(x, x.matches('.port') ? 'port' : x.matches('.anchor') ? 'anchor' : 'port-line stale', 'port', p.id);
+          t.querySelectorAll('.rate, title').forEach(r => r.remove());
+          if (t.matches('.port')) t.querySelector('svg').innerHTML = iconOf(index.nodes.get(p.of[0]) || {});
+          out.push(t);
+        }
+        lines = [];
+      }
+      return out;
+    }
+
+    function renderSeamBar(sides) {
+      const calls = n => `${n} call${n === 1 ? '' : 's'}`;
+      const declared = sides.both.length + sides.flows.length + sides.unjudged.length, seen = sides.both.length + sides.traffic.length;
+      const blind = !sides.blind ? '' : `${sides.blind} blind spot${sides.blind === 1 ? '' : 's'}: teia cannot see what ${sides.blind === 1 ? 'it calls' : 'they call'}, so a call missing here may still exist.`;
+      const agree = !sides.flows.length && !sides.traffic.length;
+      const note = [!state.snap.drift ? 'This data carries no declarations to compare the traffic with.'
+        : state.slice ? 'This slice leaves out declared calls that it did not make.'
+          : !declared ? 'No flows file declares a call on this map, so the left side is empty. A flows file next to a service says what it calls.'
+            : agree && seen ? (sides.unjudged.length ? 'The flows files and the traffic agree on every call teia can judge.' : 'The flows files and the traffic agree on every call.') : '', blind].filter(Boolean).join(' ');
+      const groups = [['flows', 'declared', 'declared, not seen'], ['unjudged', 'declared', 'declared, cannot tell'], ['traffic', 'undeclared', 'seen, not declared']];
+      const names = Object.fromEntries(groups.map(([k]) => [k, sides[k].map(e => e.from + '->' + e.to).sort()]));
+      const key = JSON.stringify([declared, seen, note, names]);
+      if (key === seam.lists) return; // a round that changes nothing here keeps an open list and its focus
+      seam.lists = key;
+      const open = seamBar.querySelector('details[open]')?.dataset.side, focus = root.activeElement?.closest?.('.seam-bar') ? root.activeElement.dataset : null;
+      const list = ([side, mark, label]) => !names[side].length ? null : el('details', { class: 'seam-list', 'data-side': side, open: side === open ? '' : null, ontoggle: ev => {
+        if (ev.target.open) seamBar.querySelectorAll('details[open]').forEach(d => { if (d !== ev.target) d.open = false; });
+      } },
+      el('summary', { 'data-key': side, title: side === 'unjudged' ? 'No traffic seen, but teia does not see the caller first-hand, or the call is expected only now and then' : null }, grammarSVG(mark), `${names[side].length} ${label}`),
+      el('ul', {}, ...names[side].slice(0, 200).map(id => el('li', {}, el('button', { type: 'button', 'data-key': id, onclick: () => showCall(id, side) }, id.replace('->', ' → ')))),
+        names[side].length > 200 ? el('li', {}, el('span', { class: 'muted' }, `${names[side].length - 200} more. Filter the map to list them.`)) : null));
+      seamBar.replaceChildren(
+        el('div', { class: 'seam-end flows' }, el('b', {}, 'Flows files say'), el('span', { class: 'num' }, calls(declared)), list(groups[0]), list(groups[1])),
+        el('div', { class: 'seam-end traffic' }, list(groups[2]), el('b', {}, 'Traffic says'), el('span', { class: 'num' }, calls(seen))),
+        ...(note ? [el('p', { class: 'seam-note' }, note)] : []));
+      if (focus) ([...seamBar.querySelectorAll('[data-key]')].find(b => b.dataset.key === focus.key) || seamLine).focus({ preventScroll: true });
+    }
+
+    // showCall selects a call from a list and moves the seam only as far as
+    // needed to uncover it on the side that knows it.
+    function showCall(id, side) {
+      seamBar.querySelectorAll('details[open]').forEach(d => { d.open = false; });
+      locate(id, { move: false });
+      if (getComputedStyle($('aside')).position === 'absolute') setDrawer(false); // it would cover the call
+      seamLine.focus({ preventScroll: true });
+      later(() => uncover(id, side), 60); // the map refits when the details open or close
+    }
+    function uncover(id, side) {
+      const g = edgeEls.get(state.selected?.id);
+      if (!seam.mounted || !g || !g._edge.members.some(m => m.from + '->' + m.to === id)) return;
+      const box = () => [g._edge.from, g._edge.to].map(n => posOf(n).x * state.view.k + state.view.x);
+      const width = stage.clientWidth, half = NODE_W / 2 * state.view.k;
+      if (!state.userMoved || Math.min(...box()) - half < 0 || Math.max(...box()) + half > width) fit();
+      const [a, b] = [Math.min(...box()) - NODE_W / 2 * state.view.k - 6, Math.max(...box()) + NODE_W / 2 * state.view.k + 6].map(x => x / width * 100);
+      if (side === 'traffic' ? seam.at > a : seam.at < b) { moveSeam(side === 'traffic' ? a : b); saveSeam(); }
+    }
+
+    // placeSeam follows pan and zoom; names change only with the scale.
+    function placeSeam() {
+      if (!seam.mounted) return;
+      seamFlows.setAttribute('transform', viewport.getAttribute('transform'));
+      const scale = String(state.view.k);
+      if (seam.scale === scale) return;
+      seam.scale = scale;
+      seamFlows.setAttribute('class', viewport.getAttribute('class') || '');
+      for (const g of nodeEls.values()) {
+        const from = g._parts.title, to = seam.twins.get(g)?.querySelector('.title');
+        if (!to) continue;
+        to.textContent = from.textContent;
+        for (const a of ['x', 'y', 'text-anchor', 'style']) if (from.hasAttribute(a)) to.setAttribute(a, from.getAttribute(a)); else to.removeAttribute(a);
+      }
+    }
+    function dimSeam() {
+      if (!seam.mounted) return;
+      for (const [g, t] of seam.twins) for (const c of ['dim', 'match', 'sel']) t.classList.toggle(c, g.classList.contains(c));
+    }
+    // An exported picture is the view on screen: both sides, cut at the seam.
+    function exportSeam(clone, dx, dy) {
+      if (!seam.mounted) return;
+      const at = (stage.clientWidth * seam.at / 100 - state.view.x) / state.view.k + dx;
+      const [left, right] = ['left', 'right'].map(side => clone.querySelector(`#teia-seam-${side} rect`));
+      const wide = 1e6;
+      left.setAttribute('x', -wide); left.setAttribute('width', wide + at);
+      right.setAttribute('x', at); right.setAttribute('width', wide);
+      clone.querySelector('#seamFlows').setAttribute('transform', `translate(${dx},${dy})`);
+      const line = sv('path', { d: `M${at},0V${wide}`, stroke: css('--ink'), 'stroke-width': 2 });
+      const words = [['Flows files say', 'end', -10], ['Traffic says', 'start', 10]].map(([label, anchor, x]) => {
+        const t = sv('text', { x: at + x, y: 22, 'text-anchor': anchor, fill: css('--ink'), 'font-size': 13, 'font-weight': 600 });
+        t.textContent = label;
+        return t;
+      });
+      clone.append(line, ...words);
+      const hidden = clone.querySelector('style');
+      hidden.textContent = '.seam-hidden{display:none}' + hidden.textContent;
+    }
+
+    if (page && !opts.comparison) {
+      app.append(el('style', {}, SEAM_CSS));
+      $('#rings').after(seamBtn); // beside the counts it draws
+      const start = new URLSearchParams(location.search).get('seam');
+      if (start !== null) { seam.on = true; seam.at = seamNum(start.trim() && Number.isFinite(Number(start)) ? Number(start) : 50); }
+      const toPointer = ev => { const r = stage.getBoundingClientRect(); if (r.width) moveSeam((ev.clientX - seam.grab - r.left) / r.width * 100); };
+      seamLine.addEventListener('pointerdown', ev => {
+        if (ev.button) return;
+        ev.preventDefault(); ev.stopPropagation();
+        const r = stage.getBoundingClientRect();
+        seam.grab = ev.clientX - r.left - r.width * seam.at / 100; // the line does not jump to the finger
+        seamLine.focus({ preventScroll: true });
+        seamLine.setPointerCapture(ev.pointerId);
+      });
+      seamLine.addEventListener('pointermove', ev => { if (seamLine.hasPointerCapture(ev.pointerId)) toPointer(ev); });
+      seamLine.addEventListener('lostpointercapture', saveSeam);
+      seamLine.addEventListener('keydown', ev => {
+        const step = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10, Home: -100, End: 100 }[ev.key];
+        if (!step || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        ev.preventDefault(); ev.stopPropagation();
+        moveSeam(seam.at + step); saveSeam();
+      });
+      seamBar.addEventListener('keydown', ev => {
+        const open = ev.key === 'Escape' && seamBar.querySelector('details[open]');
+        if (!open) return;
+        ev.preventDefault(); ev.stopPropagation();
+        open.open = false; open.querySelector('summary').focus();
+      });
+      app.addEventListener('click', ev => { if (seam.mounted && !ev.composedPath().includes(seamBar)) seamBar.querySelectorAll('details[open]').forEach(d => { d.open = false; }); });
+      // A dragged card takes its copy along (on the stage: after the map moved it).
+      stage.addEventListener('pointermove', () => {
+        if (!seam.mounted || drag?.type !== 'node' || !drag.moved) return;
+        seam.twins.get(drag.g)?.setAttribute('transform', drag.g.getAttribute('transform'));
+        for (const g of edgeEls.values()) if (g._edge.from === drag.id || g._edge.to === drag.id) seam.twins.get(g)?.querySelectorAll('path').forEach(p => p.setAttribute('d', g._d));
+      });
+      // Keyboard focus never sits under the flows files' side unseen: the copy
+      // shows it, and what has no copy there uncovers itself.
+      svg.addEventListener('focusin', ev => {
+        const g = ev.target.closest?.('.node, .edge, .port');
+        if (!seam.mounted || !g || !g.matches(':focus-visible')) return;
+        const twin = seam.twins.get(g), r = stage.getBoundingClientRect(), left = (g.getBoundingClientRect().left - r.left - 6) / r.width * 100;
+        if (twin) twin.classList.add('focus'); else if (left < seam.at) { moveSeam(left); saveSeam(); }
+      });
+      svg.addEventListener('focusout', () => seamFlows.querySelectorAll('.focus').forEach(t => t.classList.remove('focus')));
     }
 
     // ------------------------------------------------------------------ wiring
