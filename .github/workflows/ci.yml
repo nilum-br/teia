@@ -238,7 +238,9 @@ jobs:
 
   lab-e2e:
     runs-on: ubuntu-latest
-    needs: [test, grafana-panel]
+    # Not on test: its macOS runner is often unavailable, and a skipped lab-e2e
+    # counts as passed. Every test is a check of its own.
+    needs: [grafana-panel]
     timeout-minutes: 30
     env:
       COMPOSE_FILE: lab/compose.yaml
