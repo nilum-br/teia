@@ -156,8 +156,8 @@ for (const width of [1600, 600]) {
     const root = page.getByTestId('teia-panel');
     const node = (id: string) => root.locator(`.node[data-id="${id}"]`);
     await expect(node('catalog')).toHaveCount(1, { timeout: 60_000 });
-    // A narrow panel leaves the choice to Filter; a wide one offers it in the bar too.
-    await expect(root.locator('.slice-pick').first()).toBeVisible({ visible: width > 760 });
+    // A narrow panel leaves the choice to Filter; a wide one offers it in the bar, or counts it as in Filter.
+    await expect(root.locator('.slice-pick .jtab, #moreInFilter').filter({ visible: true }).first()).toBeVisible({ visible: width > 760 });
     await pickSlice(root, 'journey: checkout');
     await expect(page).toHaveURL(/var-slice=journey(%3A|:)checkout/);
     await expect(node('catalog')).toHaveCount(0, { timeout: 60_000 });

@@ -83,7 +83,15 @@ for (const surface of ['standalone', 'grafana'] as const) {
         await capture('selected-edge');
         await root.locator('#drawerClose').click();
 
-        await root.getByTitle('Show only the journey checkout', { exact: true }).click();
+        // A narrow panel keeps the journeys in Filter.
+        const tab = root.getByTitle('Show only the journey checkout', { exact: true });
+        if (await tab.isVisible()) {
+          await tab.click();
+        } else {
+          await root.locator('#filterBtn').click();
+          await root.locator('#filterPanel').getByRole('button', { name: /^checkout/ }).first().click();
+          await page.keyboard.press('Escape');
+        }
         await root.getByRole('button', { name: 'Fit the map', exact: true }).click();
         await capture('journey');
         await root.locator('.port').first().click();
@@ -92,7 +100,9 @@ for (const surface of ['standalone', 'grafana'] as const) {
         await expect(details.locator('h2')).toBeInViewport();
         await root.locator('#drawerClose').click();
         await root.getByRole('button', { name: 'Clear all', exact: true }).click();
+        await openMenuOf(root, '#groupBy');
         await root.getByLabel('Group nodes by a label', { exact: true }).selectOption('team');
+        await page.keyboard.press('Escape');
         await root.getByRole('button', { name: 'Fit the map', exact: true }).click();
         await capture('grouped');
         expect(pageErrors).toEqual([]);
