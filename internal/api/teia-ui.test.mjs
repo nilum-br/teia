@@ -720,6 +720,25 @@ describe('journeys', () => {
     assert.equal(entry.requestRate, 1, 'internal downstream calls are not additional entries');
   });
 
+  it('calls a journey healthy only when teia sees where it starts', () => {
+    const why = (nodes, edges) => { const s = snap(nodes, edges); return journeyWhy(s, journeyOf(s, 'feed')); };
+    const unseen = { visibility: 'partial' };
+
+    const start = why([node('sync', { ...j('feed'), ...unseen }), node('api')], [edge('sync', 'api')]);
+    assert.equal(start.health, 'unknown', 'a healthy dependency does not vouch for a start nobody sees');
+    assert.deepEqual([start.parts, start.unseen, start.blindStart], [2, ['sync'], ['sync']]);
+
+    const later = why([node('api', j('feed')), node('worker', unseen), node('mail', { kind: 'external', ...unseen })], [edge('api', 'worker'), edge('worker', 'mail')]);
+    assert.equal(later.health, 'healthy');
+    assert.deepEqual([later.parts, later.unseen], [2, ['worker']], 'a third party is not a part anybody could instrument');
+
+    assert.equal(why([node('api', { ...j('feed'), errorsUnknown: true })], []).health, 'unknown', 'unmeasured errors are not zero errors');
+    assert.equal(why([node('a', j('feed')), node('b', j('feed'))], [edge('a', 'b'), edge('b', 'a')]).health, 'healthy', 'a cycle has no start, so every service counts');
+    assert.equal(why([node('db', { kind: 'database', ...j('feed'), ...unseen })], []).health, 'healthy', 'a scope with no service keeps what its callers report');
+    const bad = why([node('sync', { ...j('feed'), ...unseen }), node('api', { health: 'failing' })], [edge('sync', 'api')]);
+    assert.equal(bad.health, 'failing', 'a problem that is seen is never hidden by what is not');
+  });
+
   it('counts entry fan-out as calls rather than deduplicated transactions', () => {
     const s = snap([node('web', j('shop')), node('api', j('shop')), node('worker', j('shop'))], [
       edge('web', 'api', { requestRate: 10 }), edge('web', 'worker', { requestRate: 10 }),

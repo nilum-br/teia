@@ -79,6 +79,10 @@ journey it calls.
 3. The **headline** is the journey's worst health and the reason that most likely causes it. It shows on the bar
    above the map, for example `orders → payments · 4.1% errors`. When a reason only passes on a dependency's
    problem, the reason it points at wins, and a line wins over a node.
+4. A journey is **healthy** only when teia sees, first-hand and with its errors measured, the services it starts at:
+   those nothing inside it calls, or that something outside it calls. Otherwise its health is unknown and the bar
+   says **cannot tell**, whatever its dependencies report. When only later parts are out of sight, the bar says
+   **no problem in sight** and how many. A problem teia does see always shows.
 
 ## The frame and its ports
 

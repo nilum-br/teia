@@ -1162,6 +1162,8 @@ button.label:hover { border-color: var(--accent); }
   // journeyWhy is a journey's headline: its worst health and the reason that
   // most likely causes it. Reasons that only pass on a slow or failing
   // dependency inside the journey give way to the one they point at.
+  // Healthy takes more than one healthy part: teia must see, first-hand, the
+  // services the journey starts at. Otherwise nobody can tell, and it is unknown.
   function journeyWhy(snap, journey) {
     const inside = id => journey.roles.has(id);
     const items = [
@@ -1170,6 +1172,16 @@ button.label:hover { border-color: var(--accent); }
     ];
     let health = 'unknown';
     for (const it of items) if (HEALTH_RANK[it.health] > HEALTH_RANK[health]) health = it.health;
+    const parts = snap.nodes.filter(n => inside(n.id) && n.kind !== 'external');
+    const seen = n => n.visibility === 'full' && n.health !== 'unknown' && !n.errorsUnknown;
+    const unseen = parts.filter(n => !seen(n)).map(n => n.id);
+    const calledInside = new Set(), calledFromOutside = new Set();
+    for (const e of snap.edges) if (inside(e.to)) (inside(e.from) ? calledInside : calledFromOutside).add(e.to);
+    const services = parts.filter(isService);
+    const starts = services.filter(n => !calledInside.has(n.id) || calledFromOutside.has(n.id));
+    const blindStart = (starts.length ? starts : services).filter(n => !seen(n)).map(n => n.id);
+    if (health === 'healthy' && blindStart.length) health = 'unknown';
+    const sight = { parts: parts.length, unseen, blindStart };
     const passes = (r, cause) => r.via && inside(r.via) && snap.nodes.some(n => n.id === r.via && (n.reasons || []).some(x => x.cause === cause));
     const candidates = [];
     for (const it of items) for (const r of it.reasons) {
@@ -1177,7 +1189,7 @@ button.label:hover { border-color: var(--accent); }
     }
     const weight = c => (c.reason.limit > 0 ? c.reason.value / c.reason.limit : 0);
     candidates.sort((a, b) => (b.edge - a.edge) || (weight(b) - weight(a)) || (a.subject < b.subject ? -1 : 1));
-    return candidates.length ? { health, subject: candidates[0].subject, reason: candidates[0].reason, more: candidates.length - 1 } : { health, subject: '', reason: null, more: 0 };
+    return candidates.length ? { health, subject: candidates[0].subject, reason: candidates[0].reason, more: candidates.length - 1, ...sight } : { health, subject: '', reason: null, more: 0, ...sight };
   }
 
   // --------------------------------------------------------- filters
@@ -3140,9 +3152,9 @@ button.label:hover { border-color: var(--accent); }
           parts.push(el('span', { class: 'caption' }, 'Journeys'));
           for (const name of names.slice(0, 8)) {
             const health = journeyWhy(state.snap, journeyOf(state.snap, name, { key: state.jkey })).health;
-            parts.push(el('button', { type: 'button', class: 'jtab', title: `Show only the journey ${name}`, onclick: () => setJourney(name) },
+            parts.push(el('button', { type: 'button', class: 'jtab', title: `Show only the journey ${name}${health === 'unknown' ? '. teia cannot tell whether it works' : ''}`, onclick: () => setJourney(name) },
               el('i', { class: 'dot', style: `background:${css('--' + health)}`, 'aria-hidden': 'true' }), name,
-              health === 'failing' || health === 'degraded' ? el('span', { class: 'sr-only' }, ` (${health})`) : null));
+              health === 'healthy' ? null : el('span', { class: 'sr-only' }, health === 'unknown' ? ' (cannot tell)' : ` (${health})`)));
           }
           if (names.length > 8) parts.push(el('span', { class: 'caption' }, `+${names.length - 8} in Filter`));
         }
@@ -3155,7 +3167,9 @@ button.label:hover { border-color: var(--accent); }
           line.append(iconSVG(REASON[why.reason.cause].icon), el('b', {}, why.subject.replace('->', ' → ')), reasonTag(why.reason, why.more),
             el('button', { type: 'button', class: 'btn', title: 'Show it on the map', onclick: () => locate(why.subject) }, 'go to'));
         } else if (why.health === 'healthy') {
-          line.append(' · every signal within its limits');
+          line.append(why.unseen.length ? ` · no problem in sight, ${why.unseen.length} of ${why.parts} parts without first-hand health` : ' · every signal within its limits');
+        } else if (why.health === 'unknown' && why.blindStart.length) {
+          line.append(` · cannot tell: no first-hand health for ${why.blindStart[0]}${why.blindStart.length > 1 ? ` and ${why.blindStart.length - 1} more` : ''}`);
         }
         parts.push(line);
       }
