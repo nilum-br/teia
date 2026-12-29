@@ -424,22 +424,38 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 // map is several megabytes of JSON, read by every page and dashboard.
 type snapshotBody struct {
 	mu  sync.Mutex
-	src []byte // the encoding gz was made from
+	src []byte // the encoding tag and gz were made from
+	tag string
 	gz  []byte
 }
 
 func (b *snapshotBody) serve(w http.ResponseWriter, r *http.Request, data []byte) {
+	zip := len(data) >= 4096 && acceptsGzip(r)
+	b.mu.Lock()
+	if len(b.src) != len(data) || &b.src[0] != &data[0] {
+		// The tag comes from the bytes: asking the engine for its round
+		// here could name the next one.
+		sum := sha256.Sum256(data)
+		b.src, b.tag, b.gz = data, hex.EncodeToString(sum[:10]), nil
+	}
+	tag := b.tag
+	b.mu.Unlock()
+	if notModified(w, r, tag) {
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Vary", "Accept-Encoding")
-	if len(data) < 4096 || !acceptsGzip(r) {
+	if !zip {
 		_, _ = w.Write(data)
 		return
 	}
 	b.mu.Lock()
-	if len(b.src) != len(data) || &b.src[0] != &data[0] {
-		b.src, b.gz = data, gzipped(data)
-	}
 	gz := b.gz
+	if gz == nil || &b.src[0] != &data[0] {
+		gz = gzipped(data)
+		if &b.src[0] == &data[0] {
+			b.gz = gz
+		}
+	}
 	b.mu.Unlock()
 	w.Header().Set("Content-Encoding", "gzip")
 	_, _ = w.Write(gz)

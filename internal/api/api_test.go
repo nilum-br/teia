@@ -190,7 +190,7 @@ func TestUIFromDisk(t *testing.T) {
 		t.Errorf("teia-ui.js: status %d, want 404", rec.Code)
 	}
 	// The API is unaffected.
-	if rec := get(h, "/api/v1/snapshot", nil); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "" {
+	if rec := get(h, "/api/v1/snapshot", nil); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Errorf("api: status %d, Cache-Control %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
 }
