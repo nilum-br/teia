@@ -29,7 +29,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Pull requests and main skip macOS: its runners are often unavailable,
+        # which turned good commits red. The weekly run, manual runs and every
+        # release still test it.
+        os: ${{ fromJSON((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -238,7 +241,7 @@ jobs:
 
   lab-e2e:
     runs-on: ubuntu-latest
-    # Not on test: its macOS runner is often unavailable, and a skipped lab-e2e
+    # Not on test: its macOS runner, where it runs, is often unavailable, and a skipped lab-e2e
     # counts as passed. Every test is a check of its own.
     needs: [grafana-panel]
     timeout-minutes: 30
