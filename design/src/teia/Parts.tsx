@@ -42,7 +42,7 @@ export function Part({ root, selector, text, all = false, surface = 'page', name
     const shadow = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const fix = document.createElement('style');
     // Only what makes the part stand on its own; its look comes from the sheet above.
-    fix.textContent = ':host { height: auto !important; container: none !important; } .teia { display: block !important; height: auto !important; overflow: visible !important; background: none !important; } .inside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } header.inside { border-radius: 6px; border: 0; padding: 10px 12px; } .inside > .pane { display: block; flex: 1; padding: 0; } .inside > :is(.card-f, .kv, .evidence-card, .empty-state, .hero, .rel, .src) { flex: 1 1 100%; } .empty-state { position: static !important; }';
+    fix.textContent = ':host { height: auto !important; container: none !important; } .teia { display: block !important; height: auto !important; overflow: visible !important; background: none !important; } .inside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } header.inside { border-radius: 6px; border: 0; padding: 10px 12px; } .inside > .pane { display: block; flex: 1; padding: 0; } .inside > :is(.card-f, .kv, .evidence-card, .empty-state, .hero, .rel, .src) { flex: 1 1 100%; } .empty-state { position: static !important; } .inside > .menu-list { display: block; position: static; } .inside > .ctl { margin-left: 0; }';
     const app = document.createElement('div');
     app.className = WRAP[surface].app;
     const inside = document.createElement(WRAP[surface].inside);

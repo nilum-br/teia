@@ -1,6 +1,6 @@
 # Investigation workspace
 
-The **Investigate** button, on teia's own page and in the Grafana panel, opens one workspace with four tools:
+The **Investigate** button, on the second row of teia's own page and in the Grafana panel, opens one workspace with four tools:
 focus and list, snapshot comparison, data onboarding, and sampled operations. Two more investigation aids live
 in the details of a selected item: identity provenance and contract proposals. They keep the rules the map
 already follows: missing data stays unknown, and a view that leaves part of the topology out says how much.

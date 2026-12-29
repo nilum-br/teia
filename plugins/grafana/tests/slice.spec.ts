@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mountFixture, type FixtureWindow } from './teia.fixture';
+import { mountFixture, openMenuOf, type FixtureWindow } from './teia.fixture';
 import type { TeiaSnapshot } from '../src/teia/teia-ui';
 
 const operations: NonNullable<TeiaSnapshot['operations']> = JSON.parse(readFileSync(
@@ -87,6 +87,7 @@ test('an update held while paused does not replace a slice chosen after it', asy
   await page.evaluate(() => { const w = window as FixtureWindow; w.fixture.update(w.fixtureSnapshot); });
   await pickSlice(root, 'journey: checkout');
   await expect.poll(() => names(root)).toEqual(['db', 'orders', 'web']);
+  await openMenuOf(root, '#liveBtn');
   await root.locator('#liveBtn').click();
   await expect(root.locator('#liveBtn')).toHaveAttribute('aria-pressed', 'true');
   expect(await names(root)).toEqual(['db', 'orders', 'web']);
@@ -155,8 +156,8 @@ for (const width of [1600, 600]) {
     const root = page.getByTestId('teia-panel');
     const node = (id: string) => root.locator(`.node[data-id="${id}"]`);
     await expect(node('catalog')).toHaveCount(1, { timeout: 60_000 });
-    // A narrow panel leaves the choice to Filter; a wide one offers it in the bar too.
-    await expect(root.locator('.slice-pick').first()).toBeVisible({ visible: width > 760 });
+    // A narrow panel leaves the choice to Filter; a wide one offers it in the bar, or counts it as in Filter.
+    await expect(root.locator('.slice-pick .jtab, #moreInFilter').filter({ visible: true }).first()).toBeVisible({ visible: width > 760 });
     await pickSlice(root, 'journey: checkout');
     await expect(page).toHaveURL(/var-slice=journey(%3A|:)checkout/);
     await expect(node('catalog')).toHaveCount(0, { timeout: 60_000 });

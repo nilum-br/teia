@@ -1,7 +1,7 @@
 import TeiaUI from 'teia-ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { TeiaController, TeiaMountOptions, TeiaSnapshot } from '../../../plugins/grafana/src/teia/teia-ui';
-import { type Connection, serve } from './fixture-api';
+import type { TeiaController, TeiaMountOptions } from '../../../plugins/grafana/src/teia/teia-ui';
+import { type Connection, type Served, serve } from './fixture-api';
 import { useTheme } from './theme';
 
 /** Works the mounted component the way a person would: by its own controls. */
@@ -10,10 +10,12 @@ export type Act = (ui: ShadowRoot, controller: TeiaController) => void | Promise
 export type TeiaMapProps = {
   /** Names the instance: its fixture address and its stored settings. */
   id: string;
-  snapshot: () => TeiaSnapshot;
+  snapshot: Served['snapshot'];
   /** `page` is teia's own page; `panel` is what Grafana shows. */
   mode?: 'page' | 'panel';
   connection?: Connection;
+  /** What else teia's API answers in this state. */
+  served?: Pick<Served, 'history' | 'clusters'>;
   options?: TeiaMountOptions & { layout?: Record<string, { x: number; y: number }> };
   /** The panel's query state, as Grafana reports it. */
   status?: string;
@@ -30,20 +32,20 @@ function forget(id: string) {
 }
 
 /** The real component (internal/api/ui/teia-ui.js), mounted and fed. This draws nothing itself. */
-export function TeiaMap({ id, snapshot, mode = 'page', connection = 'live', options, status, act }: TeiaMapProps) {
+export function TeiaMap({ id, snapshot, mode = 'page', connection = 'live', served, options, status, act }: TeiaMapProps) {
   const theme = useTheme();
   const host = useRef<HTMLDivElement>(null);
   const controller = useRef<TeiaController>(null);
   const [failure, setFailure] = useState('');
   // A state is mounted once; callers remount with `key` to show another.
-  const first = useRef({ theme, snapshot, options, status, act });
+  const first = useRef({ theme, snapshot, served, options, status, act });
 
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
     const start = first.current;
     forget(id);
-    const source = mode === 'page' ? serve(id, { snapshot: start.snapshot, connection }) : undefined;
+    const source = mode === 'page' ? serve(id, { snapshot: start.snapshot, connection, ...start.served }) : undefined;
     const ui = TeiaUI.mount(el, { mode, storageKey: id, flow: false, theme: start.theme, api: source?.api, ...start.options });
     controller.current = ui;
     if (mode === 'panel' && connection !== 'never') ui.update(start.snapshot());

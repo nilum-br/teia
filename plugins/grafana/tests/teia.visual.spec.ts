@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMenuOf } from './teia.fixture';
 
 // Exercise the actual shared UI and installed Grafana plugin. Screenshots are
 // review artifacts, not golden images: the live lab changes on every collection.
@@ -27,11 +28,14 @@ for (const surface of ['standalone', 'grafana'] as const) {
         }
         const flow = root.locator('#flowBtn');
         if (await flow.getAttribute('aria-pressed') === 'true') {
+          await openMenuOf(root, '#flowBtn');
           await flow.click();
         }
         for (const selector of ['#groupBy', '#valuesBtn', '#flowBtn', '#liveBtn', '#stepsBtn', '#exportBtn', '.open-legend']) {
+          if (['#groupBy', '#valuesBtn', '#flowBtn', '#liveBtn'].includes(selector)) await openMenuOf(root, selector);
           await expect(root.locator(selector)).toBeInViewport({ ratio: 1 });
         }
+        await page.keyboard.press('Escape');
         const capture = async (name: string) => {
           const path = info.outputPath(`${name}.png`);
           await page.screenshot({ path, animations: 'disabled' });
@@ -79,7 +83,15 @@ for (const surface of ['standalone', 'grafana'] as const) {
         await capture('selected-edge');
         await root.locator('#drawerClose').click();
 
-        await root.getByTitle('Show only the journey checkout', { exact: true }).click();
+        // A narrow panel keeps the journeys in Filter.
+        const tab = root.getByTitle('Show only the journey checkout', { exact: true });
+        if (await tab.isVisible()) {
+          await tab.click();
+        } else {
+          await root.locator('#filterBtn').click();
+          await root.locator('#filterPanel').getByRole('button', { name: /^checkout/ }).first().click();
+          await page.keyboard.press('Escape');
+        }
         await root.getByRole('button', { name: 'Fit the map', exact: true }).click();
         await capture('journey');
         await root.locator('.port').first().click();
@@ -88,7 +100,9 @@ for (const surface of ['standalone', 'grafana'] as const) {
         await expect(details.locator('h2')).toBeInViewport();
         await root.locator('#drawerClose').click();
         await root.getByRole('button', { name: 'Clear all', exact: true }).click();
+        await openMenuOf(root, '#groupBy');
         await root.getByLabel('Group nodes by a label', { exact: true }).selectOption('team');
+        await page.keyboard.press('Escape');
         await root.getByRole('button', { name: 'Fit the map', exact: true }).click();
         await capture('grouped');
         expect(pageErrors).toEqual([]);
@@ -132,6 +146,7 @@ test('manual pan, zoom and selection survive sidebar controls and resumed update
   await expect(root.locator('#stepsBtn')).toBeFocused();
   await expect(viewport).toHaveAttribute('transform', manualView!);
   await expect(cache).toHaveClass(/\bsel\b/);
+  await openMenuOf(root, '#liveBtn');
   await root.locator('#liveBtn').click();
   await expect.poll(async () => {
     const live = await root.locator('#live').textContent();

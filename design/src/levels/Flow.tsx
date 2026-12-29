@@ -19,7 +19,7 @@ export function Flow({ scene, start }: { scene: LevelScene; start: Place }) {
     <div ref={box}>
       {place.level === 'answer' ? <Strands scene={scene} onOpen={journey => go({ level: 'journey', journey })} onMap={() => go({ level: 'map' })} /> : null}
       {place.level === 'journey' ? <JourneyLevel scene={scene} name={place.journey} onUp={() => go({ level: 'answer' })} onMap={subject => go({ level: 'map', journey: place.journey, subject })} /> : null}
-      {place.level === 'map' ? <MapLevel key={`${place.journey}${place.subject}`} scene={scene} journey={place.journey} subject={place.subject} header="proposed" onUp={() => go({ level: 'answer' })} onJourney={() => { if (place.journey) go({ level: 'journey', journey: place.journey }); }} /> : null}
+      {place.level === 'map' ? <MapLevel key={`${place.journey}${place.subject}`} scene={scene} journey={place.journey} subject={place.subject} onUp={() => go({ level: 'answer' })} onJourney={() => { if (place.journey) go({ level: 'journey', journey: place.journey }); }} /> : null}
     </div>
   );
 }

@@ -16,9 +16,11 @@ export function Controls() {
         <Section title="On the top bar">
           <div className="parts">
             <Part root={root} surface="bar" selector=".ring" all name="The plan line">The map’s marks with their counts, read like a diff. Each one is a button that shows only those.</Part>
-            <Part root={root} surface="bar" selector=".ctl > .btn:not(select):not([hidden])" all name="Buttons">An outline, 30 px high. What is on gets the lime tint. There is no filled button: nothing here is the one thing to do.</Part>
+            <Part root={root} surface="bar" selector="#seamBtn" name="Buttons">An outline, 30 px high. What is on gets the lime tint. There is no filled button: nothing here is the one thing to do.</Part>
             <Part root={root} surface="bar" selector=".search" name="Search">Finds by name, or by <code>key:value</code>.</Part>
-            <Part root={root} surface="bar" selector=".live" name="Connection">Green only while rounds arrive. Paused is hollow, because a pause is a choice and not a health.</Part>
+            <Part root={root} surface="bar" selector=".live" name="Live">Green only while rounds arrive, amber when a source is down, and always the age of what is drawn. It opens what belongs to time: pause, history, sources.</Part>
+            <Part root={root} selector=".toolbar .ctl" name="The tools">What acts on the view. A menu says in one word what is in it.</Part>
+            <Part root={root} selector="#viewList" name="A menu">Each control with its shortcut. A switch leaves the menu open, an action closes it.</Part>
           </div>
         </Section>
       )}</Parts>
@@ -45,7 +47,7 @@ export function Controls() {
       )}</Parts>
       <Parts id="design-panel-controls" mode="panel" snapshot={() => failing()}>{root => (
         <Section title="In a Grafana panel" about="Two pixels shorter, on Grafana’s surface and in Grafana’s font.">
-          <div className="parts"><Part root={root} surface="panel" selector=".stepsBtn, #valuesBtn, #flowBtn, #exploreBtn" all name="Buttons">The same outline, with the accent in blue: the navy bar stays on teia’s own page.</Part></div>
+          <div className="parts"><Part root={root} surface="panel" selector=".toolbar .ctl" name="Buttons">The same outline, with the accent in blue: the navy bar stays on teia’s own page.</Part></div>
         </Section>
       )}</Parts>
     </Page>

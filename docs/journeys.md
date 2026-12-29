@@ -108,7 +108,8 @@ combined distribution nor end-to-end journey latency. Zero-rate samples cannot c
 Prometheus presets aggregate compatible histogram buckets before quantiles; later merges of different mapped
 series or node/group summaries have only percentiles available and are marked approximate.
 
-The time row distinguishes current state from query data. Collection time, source lookback and original
+The button with the time (`live · 4s ago`, or `current state` and `query data` in Grafana) distinguishes current
+state from query data, and opens the full sentence. Collection time, source lookback and original
 observation time are separate; unavailable timestamps stay unknown. The Grafana picker does not turn Teia's
 current snapshot into history. See the [frame/time contract](../plugins/grafana/README.md#time-and-evidence-contract).
 
@@ -126,6 +127,10 @@ eight ports on a side (five in a Grafana panel), the quietest fold into one "+N 
 is outside, open their journey, or find them on the whole map.
 
 ## Filters
+
+While anything is filtered, the row under the header names each filter, with a button to remove it and **Clear all**,
+and says how much of the map is left (`9 of 16 components`) and the worst problem in it. With nothing filtered the
+same row offers the journeys that fit; the others are counted and are in **Filter**. On a phone they all are.
 
 Journeys are one kind of filter. The **Filter** button (key `J`) opens every way the map can be narrowed, with how
 many components hold each value and the worst health among them:

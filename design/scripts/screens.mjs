@@ -39,8 +39,11 @@ for (const { slug, states } of prototypes) {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text()); });
     await page.goto(`${base}/__proto/render/index.html?slug=${slug}&state=${state}&theme=${theme}&chrome=0`);
-    await page.waitForFunction(() => [...document.querySelectorAll('.teia-host')].every(host => host.dataset.ready), undefined, { timeout: 15_000 }).catch(() => errors.push('a map never settled'));
+    // Twice: before the map is mounted there is none to wait for.
+    const settled = () => page.waitForFunction(() => [...document.querySelectorAll('.teia-host')].every(host => host.dataset.ready), undefined, { timeout: 15_000 }).catch(() => errors.push('a map never settled'));
+    await settled();
     await page.waitForTimeout(700); // cards fade in, and a map that was resized fits again
+    await settled();
     errors.push(...await page.locator('.prototype-failure, .missing').allTextContents());
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) errors.push('the page scrolls sideways');
     await page.screenshot({ path: join(out, `${slug}--${state}--${theme}--${name}.png`), fullPage: true });

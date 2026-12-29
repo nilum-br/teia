@@ -7,7 +7,10 @@ import type { TeiaSnapshot } from '../../../plugins/grafana/src/teia/teia-ui';
 export type Connection = 'live' | 'lost' | 'never';
 export type Served = {
   /** Called for every round, so ages stay true while the gallery is open. */
-  snapshot: () => TeiaSnapshot;
+  snapshot: (slice?: string) => TeiaSnapshot;
+  /** Stored rounds, by id. Without them, history is off. */
+  history?: Record<string, TeiaSnapshot>;
+  clusters?: string[];
   connection: Connection;
 };
 
@@ -18,19 +21,23 @@ let installed = false;
 
 const answer = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 const fixtureOf = (address: string) => {
-  const { pathname } = new URL(address, location.href);
+  const { pathname, searchParams } = new URL(address, location.href);
   if (!pathname.startsWith(BASE)) return undefined;
   const [id, ...path] = pathname.slice(BASE.length).split('/');
   const fixture = served.get(id);
-  return { fixture, path: path.join('/') };
+  return { fixture, path: path.join('/'), slice: searchParams.get('slice') ?? undefined };
 };
 
-function respond(fixture: Served | undefined, path: string): Response {
+function respond(fixture: Served | undefined, path: string, slice?: string): Response {
   if (!fixture || fixture.connection === 'never') throw new TypeError('Failed to fetch');
+  const stored = Object.entries(fixture.history ?? {}).map(([id, s]) => ({ id, generatedAt: s.generatedAt, nodes: s.nodes.length, edges: s.edges.length }));
+  const replayed = fixture.history?.[path.replace(/^history\//, '')];
+  if (replayed) return answer(replayed);
   switch (path) {
-    case 'snapshot': return answer(fixture.snapshot());
+    case 'snapshot': return answer(fixture.snapshot(slice));
+    case 'clusters': return fixture.clusters ? answer({ clusters: fixture.clusters.map(name => ({ name })) }) : new Response('', { status: 404 });
     case 'changes': return answer(fixture.snapshot().changes ?? []);
-    case 'history': return answer({ enabled: false, snapshots: [] });
+    case 'history': return answer({ enabled: stored.length > 0, snapshots: stored, retentionSeconds: 604_800 });
     default: return new Response('', { status: 404 });
   }
 }
@@ -59,7 +66,7 @@ function install() {
   const { fetch: browserFetch, EventSource: BrowserEventSource } = window;
   window.fetch = async (input, init) => {
     const hit = fixtureOf(input instanceof Request ? input.url : String(input));
-    return hit ? respond(hit.fixture, hit.path) : browserFetch(input, init);
+    return hit ? respond(hit.fixture, hit.path, hit.slice) : browserFetch(input, init);
   };
   window.EventSource = new Proxy(BrowserEventSource, {
     construct(target, args: [string | URL, EventSourceInit?]) {

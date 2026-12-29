@@ -76,8 +76,9 @@ The map, in Grafana (`nilum-teia-panel`) or in teia's own UI, is the same compon
 - **Journeys and filters:** show one journey on its own, in a frame, with ports where it is entered and where it leaves, and why it is red. teia finds the journey label your services already carry (`journey`, `app.kubernetes.io/part-of` or `system`). The same Filter narrows the map by any label, health, kind of component or technology. See [docs/journeys.md](docs/journeys.md).
 - **[Journeys in words](docs/answer.md):** `answer.html` says which journeys work, what teia cannot tell and who to ask, for people who do not start from a map.
 - **Investigation workspace:** focus on a bounded neighbourhood or a directed path and read it as a table, compare two captures with the differences marked on both maps, follow one sampled operation from traces, see how each name was resolved, and turn an undeclared communication into a reviewable contract proposal. See [docs/investigation.md](docs/investigation.md).
-- **Values on the lines:** each line says its traffic and p95 (`1.8/s · 9.5 ms`); an amber or red line says why instead. `V` toggles them.
+- **Values on the lines:** each line says its traffic and p95 (`1.8/s · 9.5 ms`); an amber or red line says why instead. `V`, or **View**, toggles them.
 - **Labels:** group by `team`, `system`, `k8s.namespace` or any label; search with `team:checkout`, `tech:kafka`, `journey=checkout`.
+- **A header of two rows:** what teia sees and how old it is stays in sight; filters in use, and the worst problem in the view, are named until you remove them. Pause, history and sources are behind the time, grouping behind **View**.
 - **Next steps, live feed, export** (PNG, SVG, flow matrix CSV for firewall requests).
 - **Keyboard and screen readers:** every card and control is reachable with Tab; `F` fits, `/` searches, `J` opens the filters, `V` toggles values on lines, `Space` toggles the animation, which also follows the reduced-motion setting.
 

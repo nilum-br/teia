@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import type { TeiaController, TeiaMountOptions, TeiaSnapshot } from '../src/teia/teia-ui';
 
@@ -45,4 +45,11 @@ export async function mountFixture(page: Page, snapshot: TeiaSnapshot, options: 
     w.fixture.update(snapshot);
   }, { snapshot, options });
   return page.locator('#fixture');
+}
+
+/** Opens the menu that holds a control, as a person has to before using it. */
+export async function openMenuOf(root: Locator, control: string) {
+  const menu = root.locator('.menu').filter({ has: root.page().locator(control) }).first();
+  const button = menu.locator(':scope > button');
+  if (await button.getAttribute('aria-expanded') !== 'true') await button.click();
 }
