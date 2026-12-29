@@ -36,6 +36,10 @@ hatched one is a blind spot, a dashed one is only declared, and a thread between
 stands for is only declared. A part in trouble is taller and carries a cross or an exclamation mark. Its headline is
 set at 28 px and the line under it at 20 px, sizes the map does not have, because it is read from further away.
 
+A journey's own page opens the strand: the same marks with their names. Position says only how many calls in a part is,
+so each part also says who calls it, and lines go from the caller itself. A layout that cannot draw the real caller
+leaves the line out.
+
 ## Rules for changes
 
 - Color is for health, selection and focus. Health is a component's, teia's own (its connection, a failed

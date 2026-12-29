@@ -1,7 +1,7 @@
 # Who arrives at teia, and what they need
 
-A proposal. Its first level is now in teia, at its own address: see [the answer page](../docs/answer.md). The journey
-page and the shorter map header are not. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
+A proposal. Its first two levels are now in teia, at their own address: see [the answer page](../docs/answer.md). The
+shorter map header is not. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
 see the flows does not know whether things are fine, what matters, or where to start. The screens are in the
 [gallery](README.md), under "Levels".
 
@@ -62,9 +62,9 @@ did in the experiments with numbers.
 | Leaves out | Requests per second, percentiles, technologies, sources, names of healthy parts | Other journeys, charts, controls | Nothing |
 | Goes down | Click a strand; "Whole map" for those who came for it | "Open the map at" the cause, or any part or call | |
 | Goes up | | The path at the top, or Back | The path at the top, or Back |
-| Address (new) | `/` | `/?journey=checkout` | `/?journey=checkout&view=map&select=orders-db` |
+| Address | `answer.html` | `answer.html?journey=checkout` | `/?journey=checkout&select=orders-db` |
 
-`?journey=checkout` opens the map today. Changing what a shared link opens needs a decision, below. In Grafana the
+Links to the map that people have shared keep opening the map. In Grafana the
 panel stays the map: a dashboard already is somebody's first page.
 
 ## Two directions for the first page
