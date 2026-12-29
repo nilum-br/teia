@@ -55,7 +55,9 @@ type Source struct {
 	name   string
 	cfg    Config
 	client *http.Client
-	now    func() time.Time
+	// backoff is shared with every other source reading the same Tempo.
+	backoff *promapi.Backoff
+	now     func() time.Time
 
 	mu sync.Mutex
 	// next is where the next round starts in the sorted service list: when
@@ -79,7 +81,8 @@ func New(name string, cfg Config) *Source {
 	if cfg.MaxTraces == 0 {
 		cfg.MaxTraces = 400
 	}
-	return &Source{name: name, cfg: cfg, client: promapi.HTTPClient(), now: time.Now}
+	return &Source{name: name, cfg: cfg, client: promapi.HTTPClient(),
+		backoff: promapi.BackoffFor(cfg.URL, cfg.Headers), now: time.Now}
 }
 
 func (s *Source) Name() string { return s.name }
@@ -147,6 +150,11 @@ func (s *Source) Discover(ctx context.Context) (source.Observation, error) {
 		}
 		return obs, fmt.Errorf("every search failed (%d), first %w", found.failed, found.firstErr)
 	}
+	if found.backoff != nil && len(found.ids) == 0 {
+		// Tempo was not asked. That is a failure, not a round that looked
+		// and found no traffic.
+		return obs, fmt.Errorf("searching traces: %w", found.backoff)
+	}
 	ids, searched := found.ids, found.searched
 
 	traces, failed, fetchErr := s.fetch(ctx, ids, fetchWindow(window, s.cfg.Window))
@@ -199,6 +207,10 @@ func (s *Source) Discover(ctx context.Context) (source.Observation, error) {
 	if found.outOfTime {
 		obs.Degraded = true
 		obs.Message += "; out of time for more searches in this round"
+	}
+	if found.backoff != nil {
+		obs.Degraded = true
+		obs.Message += fmt.Sprintf("; stopped searching: %v", found.backoff)
 	}
 	if found.failed > 0 {
 		obs.Degraded = true
@@ -503,6 +515,9 @@ func (s *Source) get(ctx context.Context, path string, params url.Values, out an
 	for k, v := range s.cfg.Headers {
 		req.Header.Set(k, v)
 	}
+	if err := s.backoff.Wait(ctx); err != nil {
+		return err
+	}
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return promapi.RedactError(err)
@@ -510,6 +525,9 @@ func (s *Source) get(ctx context.Context, path string, params url.Values, out an
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return &deniedError{resp.StatusCode}
+	}
+	if err := s.backoff.Refused(resp); err != nil {
+		return err
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
@@ -582,8 +600,9 @@ func fetchWindow(search url.Values, window time.Duration) url.Values {
 type sampling struct {
 	ids              []string
 	searched, failed int
-	limited          bool // some search filled its limit: there are more traces
-	outOfTime        bool // the round stopped searching to keep time for fetches
+	limited          bool  // some search filled its limit: there are more traces
+	outOfTime        bool  // the round stopped searching to keep time for fetches
+	backoff          error // searches not sent, since Tempo asked teia to wait
 	firstErr         error
 }
 
@@ -637,6 +656,14 @@ func (s *Source) traceIDs(ctx context.Context, services []string, start int, win
 				}
 			}
 			out.outOfTime = true
+		}
+		// Nor is a search never sent because Tempo asked teia to wait.
+		for k, a := range answers[:answered] {
+			var wait *promapi.BackoffError
+			if errors.As(a.err, &wait) && !wait.Sent {
+				answered, out.backoff = k, wait
+				break
+			}
 		}
 		for k, a := range answers[:answered] {
 			if a.err != nil {

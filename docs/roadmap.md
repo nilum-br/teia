@@ -480,7 +480,7 @@ task-based evaluation belongs to the T12 pilot.
       a budget shared by clusters, and captures only when something changed.
 - [ ] Live stream without the whole snapshot per viewer and round: a short round event and a cached,
       compressed snapshot to fetch, with an ETag.
-- [ ] Back off when a shared backend answers 429 or 503 with `Retry-After`, instead of trying again next round
+- [x] Back off when a shared backend answers 429 or 503 with `Retry-After`, instead of trying again next round
       at full rate.
 - [ ] Smaller Grafana frames (no repeated health rules or identity text, details on demand), or a teia data
       source, since Grafana's own decoding is the largest cost of a large map.

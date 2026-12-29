@@ -40,6 +40,8 @@ type Client struct {
 	// Dialect: one cluster's series on a backend that keeps several.
 	Scope   Scope
 	Dialect Dialect
+	// backoff is shared with every other client of the same backend.
+	backoff *Backoff
 }
 
 // transport is shared by every source's client: many clusters' rounds and a
@@ -64,7 +66,8 @@ func HTTPClient() *http.Client {
 
 // New returns a client with sane defaults.
 func New(baseURL, path string, headers map[string]string) *Client {
-	return &Client{BaseURL: baseURL, Path: path, Headers: headers, HTTP: HTTPClient()}
+	return &Client{BaseURL: baseURL, Path: path, Headers: headers, HTTP: HTTPClient(),
+		backoff: BackoffFor(strings.TrimRight(baseURL, "/")+path, headers)}
 }
 
 // Query runs an instant query and returns its vector. Samples that are not
@@ -97,6 +100,9 @@ func (c *Client) QueryAt(ctx context.Context, query string, at time.Time) ([]Sam
 	for k, v := range c.Headers {
 		req.Header.Set(k, v)
 	}
+	if err := c.backoff.Wait(ctx); err != nil {
+		return nil, err
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, RedactError(err)
@@ -104,6 +110,9 @@ func (c *Client) QueryAt(ctx context.Context, query string, at time.Time) ([]Sam
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return nil, &DeniedError{Status: resp.StatusCode}
+	}
+	if err := c.backoff.Refused(resp); err != nil {
+		return nil, err
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
