@@ -50,13 +50,13 @@ export function who(j: Journey, now: number): string {
 }
 
 /** The navy band every level opens with: where you are, the answer, and how far teia sees. */
-export function Answer({ crumbs, first, then, sight, tools }: { crumbs: ReactNode; first: string; then?: string; sight: string; tools?: ReactNode }) {
+export function Answer({ crumbs, first, rest, sight, tools }: { crumbs: ReactNode; first: string; rest?: string; sight: string; tools?: ReactNode }) {
   const id = useId();
   return (
     <header className="answer" style={BAR}>
       <div className="answer-bar">{LOGO}{crumbs}<span className="grow" />{tools}</div>
       <h1 tabIndex={-1}>{first}</h1>
-      {then ? <p className="then">{then}</p> : null}
+      {rest ? <p className="then">{rest}</p> : null}
       <p className="sight"><svg width="26" height="14" aria-hidden="true"><HatchDefs id={id} /><rect x=".5" y=".5" width="25" height="13" rx="2" fill={`url(#${id})`} stroke="var(--hatch)" /></svg><span>{sight}</span></p>
     </header>
   );

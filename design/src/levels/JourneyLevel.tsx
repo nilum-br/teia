@@ -55,7 +55,7 @@ export function JourneyLevel({ scene, name, onUp, onMap }: { scene: LevelScene; 
   return (
     <div className="level">
       <Answer crumbs={<nav aria-label="Level"><button type="button" onClick={onUp}>All journeys</button><span aria-hidden="true">/</span><b aria-current="page">{capital(j.name)}</b></nav>}
-        first={first} then={j.cause ? `${felt(j) ?? ''} ${sentence(j)}${why ? ` It gets in the way of “${why}”.` : ''}` : j.state === 'working' ? sentence(j) : ''}
+        first={first} rest={j.cause ? `${felt(j) ?? ''} ${sentence(j)}${why ? ` It gets in the way of “${why}”.` : ''}` : j.state === 'working' ? sentence(j) : ''}
         sight={j.blind.length ? `teia sees ${j.inside - j.blind.length} of ${j.inside} parts of ${j.name} first-hand. It cannot see inside ${list(j.blind.map(p => p.id))}.` : `teia sees all ${j.inside} parts of ${j.name} first-hand.`}
         tools={<button type="button" className="tool main" onClick={() => onMap?.(j.cause?.id)}>{j.cause ? `Open the map at ${j.cause.id}` : 'Open the map'}</button>} />
       <main>

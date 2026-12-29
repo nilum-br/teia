@@ -88,7 +88,7 @@ export function Strands({ scene, team = false, onOpen, onMap }: { scene: LevelSc
   const hasTeams = reading.declared && reading.noTeam.length < reading.inside;
   return (
     <div className="level">
-      <Answer crumbs={<b>All journeys</b>} first={said.first} then={said.then} sight={sight(reading)}
+      <Answer crumbs={<b>All journeys</b>} first={said.first} rest={said.rest} sight={sight(reading)}
         tools={<><span className="when">Updated 4 s ago</span><CopyText reading={reading} now={now} /><button type="button" className="tool" onClick={onMap}>Whole map</button></>} />
       <main>
         {reading.declared ? null : <FirstJourney reading={reading} onLabel={setLabel} />}

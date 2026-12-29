@@ -103,7 +103,7 @@ function readJourney(core: Core, snap: TeiaSnapshot, changes: TeiaChange[], name
     // The dependency a reason names, when it is a part of the map, is where the trail goes on.
     const part = why.reason.via && byId.has(why.reason.via) && why.reason.cause !== 'locks' ? why.reason.via : to ?? from;
     const own = byId.get(part)?.reasons?.[0];
-    const since = changes.filter(c => (c.subject === part || c.subject === why.subject) && c.type.endsWith('.health') && RANK[c.to as TeiaNode['health']] === worst).map(c => c.at).sort().at(-1);
+    const since = changes.filter(c => (c.subject === part || c.subject === why.subject) && c.type.endsWith('.health') && RANK[c.to as TeiaNode['health']] === worst).map(c => c.at).sort((a, b) => a.localeCompare(b)).at(-1);
     cause = { part, id: part, reason: own ?? why.reason, team: teamOf(byId.get(part)), since };
   }
   return {
@@ -198,11 +198,11 @@ const say = (n: number) => NUMBERS[n] ?? String(n);
 const of = (r: Reading, state: State) => r.journeys.filter(j => j.state === state);
 
 /** The first line a person reads, and the one after it. */
-export function answer(r: Reading): { first: string; then: string } {
+export function answer(r: Reading): { first: string; rest: string } {
   if (!r.declared) {
     const hit = r.ways.find(j => j.cause);
-    if (hit?.cause) return { first: `${hit.cause.part} is ${hit.state}.`, then: `${capital(plain(hit.cause.reason))}. teia does not know yet which journeys that touches: nobody has said which parts make one.` };
-    return { first: 'teia sees your calls, not yet your journeys.', then: `${count(r.inside, 'part')} found. Until somebody says which parts make a journey, teia can only show where calls come in.` };
+    if (hit?.cause) return { first: `${hit.cause.part} is ${hit.state}.`, rest: `${capital(plain(hit.cause.reason))}. teia does not know yet which journeys that touches: nobody has said which parts make one.` };
+    return { first: 'teia sees your calls, not yet your journeys.', rest: `${count(r.inside, 'part')} found. Until somebody says which parts make a journey, teia can only show where calls come in.` };
   }
   const total = r.journeys.length, bad = [...of(r, 'failing'), ...of(r, 'degraded')], unsure = of(r, 'unknown'), partly = of(r, 'partly'), fine = of(r, 'working');
   const failing = of(r, 'failing');
@@ -221,7 +221,7 @@ export function answer(r: Reading): { first: string; then: string } {
   if ((bad.length || dim) && unsure.length) rest.push(`teia cannot tell for ${unsure.length <= 2 ? list(unsure.map(j => j.name)) : say(unsure.length).toLowerCase()}.`);
   if (partly.length && (bad.length || unsure.length || fine.length)) rest.push(`${name(partly)} ${be(partly, 'shows', 'show')} no problem, with parts out of sight.`);
   if (fine.length && (bad.length || unsure.length || partly.length)) rest.push(fine.length > 2 ? `The other ${fine.length} work.` : `${name(fine)} ${be(fine, 'works', 'work')}.`);
-  return { first, then: rest.join(' ') };
+  return { first, rest: rest.join(' ') };
 }
 
 /** How far teia sees. It is said on every arrival, good news or bad. */
@@ -281,8 +281,8 @@ function difference(core: Core, now: TeiaSnapshot, before: TeiaSnapshot, label: 
 
 /** The same answer as text, for the message people write next. */
 export function asText(r: Reading, when: string): string {
-  const { first, then } = answer(r);
-  return [`${first} ${then}`.trim(), sight(r), '',
+  const { first, rest } = answer(r);
+  return [`${first} ${rest}`.trim(), sight(r), '',
     ...r.journeys.filter(j => j.cause || j.state === 'unknown').map(j => `- ${capital(j.name)}: ${STATE_WORD[j.state].toLowerCase()}. ${felt(j) ?? ''} ${sentence(j)} ${j.cause ? `Team: ${j.cause.team ?? 'not known to teia'}.` : ''}`.replace(/ +/g, ' ').trim()),
     '', `From teia, ${when}. teia does not measure customers or revenue.`].join('\n');
 }

@@ -20,7 +20,7 @@ export function Briefing({ scene }: { scene: LevelScene }) {
       <div className="briefing-bar">{LOGO}<b>teia</b><span className="grow" /><span className="quiet">{new Date(now).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span><CopyText reading={reading} now={now} /></div>
       <main>
         <h1>{said.first}</h1>
-        {said.then ? <p className="lead">{said.then}</p> : null}
+        {said.rest ? <p className="lead">{said.rest}</p> : null}
         {bad.length ? <Item title="What is wrong">{bad.map(j => (
           <div className="para" key={j.name}><p><Name j={j} /> is {j.state}. {felt(j)} {sentence(j)} {purpose(j) ? <>It gets in the way of “{purpose(j)}”. </> : null}</p><p className="margin">{who(j, now)}</p></div>
         ))}</Item> : null}

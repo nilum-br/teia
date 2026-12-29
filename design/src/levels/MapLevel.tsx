@@ -14,10 +14,15 @@ function Menu({ name, children }: { name: ReactNode; children: ReactNode }) {
   const close = () => { if (ref.current) ref.current.open = false; };
   useEffect(() => {
     const outside = (e: Event) => { if (!ref.current?.contains(e.target as Node)) close(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && ref.current?.open) { close(); ref.current.querySelector('summary')?.focus(); } };
+    // Choosing something closes the menu too.
+    const chosen = (e: Event) => { if (ref.current?.contains(e.target as Node) && (e.target as Element).closest('button')) close(); };
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    document.addEventListener('click', chosen);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('click', chosen); document.removeEventListener('keydown', escape); };
   }, []);
-  return <details ref={ref} className="menu" onKeyDown={e => { if (e.key === 'Escape') { close(); ref.current?.querySelector('summary')?.focus(); } }}><summary className="tool">{name}</summary><div onClick={close}>{children}</div></details>;
+  return <details ref={ref} className="menu"><summary className="tool">{name}</summary><div>{children}</div></details>;
 }
 
 type Counts = { text: string; title: string }[];
