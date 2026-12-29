@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
-import { graphFixture, mountFixture, type FixtureWindow } from './teia.fixture';
+import { graphFixture, mountFixture, openMenuOf, type FixtureWindow } from './teia.fixture';
 
 for (const theme of ['light', 'dark'] as const) for (const width of [640, 960, 1600]) {
   test(`keyboard, focus and controls ${theme} ${width}`, async ({ page }, info) => {
@@ -27,6 +27,7 @@ for (const theme of ['light', 'dark'] as const) for (const width of [640, 960, 1
     await expect(root.locator('#pane-details')).toContainText('service-');
     await root.locator('#drawerClose').click();
     for (const selector of ['#filterBtn', '#groupBy', '#liveBtn', '#flowBtn', '#exportBtn', '#stepsBtn']) {
+      if (['#groupBy', '#liveBtn', '#flowBtn'].includes(selector)) await openMenuOf(root, selector);
       const box = await root.locator(selector).boundingBox();
       expect(box?.height, selector).toBeGreaterThanOrEqual(24);
       await expect(root.locator(selector)).toBeInViewport({ ratio: 1 });
@@ -103,6 +104,7 @@ test('hierarchical expand and collapse preserves selected identity and a shared 
   const snap = graphFixture();
   const root = await mountFixture(page, snap, { mode: 'panel', storageKey: 'test-panel', theme: 'light' });
   const group = 'hierarchy:' + JSON.stringify(['cluster', 'k8s.namespace', 'service.name']);
+  await openMenuOf(root, '#groupBy');
   await root.locator('#groupBy').selectOption(group);
   await root.locator('.node').first().focus(); await page.keyboard.press('Enter');
   const title = await root.locator('#pane-details h2').textContent();

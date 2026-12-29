@@ -157,7 +157,7 @@ sampled edge can supply latency without rate, but cannot establish traffic-weigh
 ### Time and evidence contract
 
 The `/api/v1/grafana/*` endpoints and direct mode initially provide **current state**. The dashboard time picker does not query history.
-The visible time row says so; pausing freezes the received snapshot, including its timestamps. A successful
+The button at the top of the panel says so (`current state · received 4s ago`), and opens the full sentence; pausing freezes the received snapshot, including its timestamps. A successful
 refresh does not establish the age of an original measurement.
 
 Generic frames can supply `timeMode` (`current`, `query` or `historical`), `snapshotAt`, `observedAt`, `periodFrom` and `periodTo`
@@ -226,7 +226,7 @@ then follows `stream` (Server-Sent Events), so:
 | Slice variable | The dashboard variable the queries pass as `?slice=` (default `slice`); the **Calls of** buttons set it. Empty turns the buttons off. Not used in direct mode. |
 | teia API URL | Direct mode, described above. |
 
-The map's **Share / export** dialog encodes filters, grouping, expanded hierarchy, selection and display
+**Share this view**, in the map's **Export** menu, encodes filters, grouping, expanded hierarchy, selection and display
 options in a panel-specific `teiaView-<storageKey>` URL parameter. Dashboard variables remain separate.
 Opening the link in a clean session restores that view; edits update an existing shared parameter so reload
 does not bring stale filters back. Share links contain identities and filters, so treat them like dashboard URLs.
@@ -241,8 +241,8 @@ expand/collapse. Neighbours can be ranked by traffic, measured errors or latency
 annotations progressively; **Read names** focuses a component at a readable zoom, and search/selection/details
 retain access to every item. No topology is truncated by that display policy. A map of more than 1 000 components
 that nobody chose a grouping for opens grouped by namespace (or team, system, part-of), and says so; drawing
-thousands of cards and lines every round takes a browser seconds. **No grouping** draws every component. **Flow** controls animation;
-**Live** controls incoming updates. Keyboard, contrast and scale evidence is recorded in
+thousands of cards and lines every round takes a browser seconds. **No grouping** draws every component. **Flow**, in the
+**View** menu, controls animation; **Live**, in the menu of the time, controls incoming updates. Keyboard, contrast and scale evidence is recorded in
 [UI validation](../../docs/ui-validation.md).
 
 ## Roadmap

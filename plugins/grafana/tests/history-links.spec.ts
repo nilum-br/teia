@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
+import { openMenuOf } from './teia.fixture';
 import type { TeiaEdge, TeiaSnapshot } from '../src/teia/teia-ui';
 
 const base = process.env.TEIA_URL || 'http://localhost:8480';
@@ -28,6 +29,7 @@ test('stored history replays and a clean shared view restores the same snapshot'
   await page.goto(base + '/?flow=0');
   const root = page.locator('#teia');
   await expect(root.locator('.node').first()).toBeVisible();
+  await openMenuOf(root, '#historyBtn');
   await root.locator('#historyBtn').click();
   await root.locator(`[data-history-id="${original.id}"]`).click();
   await expect(root.locator('#timeContext')).toContainText('Historical snapshot');
@@ -46,6 +48,7 @@ test('stored history replays and a clean shared view restores the same snapshot'
   await expect(fresh.locator('#teia #timeContext')).toContainText('Historical snapshot');
   await expect(fresh.locator('#teia #timeContext')).toContainText(new Date(original.generatedAt).toISOString());
   await expect(fresh.locator('#teia .node.sel')).toHaveCount(1);
+  await openMenuOf(fresh.locator('#teia'), '#historyBtn');
   await fresh.locator('#teia #historyBtn').click();
   await fresh.locator('#teia #historyFrom').fill('2000-01-01T00:00');
   await fresh.locator('#teia #historyTo').fill('2000-01-02T00:00');

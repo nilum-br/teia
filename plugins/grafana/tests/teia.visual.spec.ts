@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMenuOf } from './teia.fixture';
 
 // Exercise the actual shared UI and installed Grafana plugin. Screenshots are
 // review artifacts, not golden images: the live lab changes on every collection.
@@ -27,11 +28,14 @@ for (const surface of ['standalone', 'grafana'] as const) {
         }
         const flow = root.locator('#flowBtn');
         if (await flow.getAttribute('aria-pressed') === 'true') {
+          await openMenuOf(root, '#flowBtn');
           await flow.click();
         }
         for (const selector of ['#groupBy', '#valuesBtn', '#flowBtn', '#liveBtn', '#stepsBtn', '#exportBtn', '.open-legend']) {
+          if (['#groupBy', '#valuesBtn', '#flowBtn', '#liveBtn'].includes(selector)) await openMenuOf(root, selector);
           await expect(root.locator(selector)).toBeInViewport({ ratio: 1 });
         }
+        await page.keyboard.press('Escape');
         const capture = async (name: string) => {
           const path = info.outputPath(`${name}.png`);
           await page.screenshot({ path, animations: 'disabled' });
@@ -132,6 +136,7 @@ test('manual pan, zoom and selection survive sidebar controls and resumed update
   await expect(root.locator('#stepsBtn')).toBeFocused();
   await expect(viewport).toHaveAttribute('transform', manualView!);
   await expect(cache).toHaveClass(/\bsel\b/);
+  await openMenuOf(root, '#liveBtn');
   await root.locator('#liveBtn').click();
   await expect.poll(async () => {
     const live = await root.locator('#live').textContent();

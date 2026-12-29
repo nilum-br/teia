@@ -1,7 +1,7 @@
 # Who arrives at teia, and what they need
 
-A proposal. Its first two levels are now in teia, at their own address: see [the answer page](../docs/answer.md). The
-shorter map header is not. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
+This began as a proposal. Its first two levels are now in teia, at their own address: see [the answer
+page](../docs/answer.md). So is the shorter map header. It answers one remark: teia opens on a full map, and a CTO or a manager who comes in to
 see the flows does not know whether things are fine, what matters, or where to start. The screens are in the
 [gallery](README.md), under "Levels".
 
@@ -110,22 +110,24 @@ somebody is working on it, when it will end, and a trend over days.
 
 ## A shorter header for the map
 
-Today the map has four rows before the first card, and eight on a phone (390 px). The proposal has two on both.
+The map had four rows of controls before the first card, and more on a phone (261 px of 844). It has two on a
+desktop now, 82 px, and 115 px on a phone; the Grafana panel has the same header, at 74 and 104 px. Every control kept its shortcut.
 
-| Control today | Proposal | Why |
+| Control | Now | Why |
 |---|---|---|
-| Logo and name | Path: All journeys / Checkout / Map | Says where you are and how to go up |
-| Four counts (declared and seen, ...) | Stay. On a phone, under More | teia's own; nobody else has them |
-| Search | Stays. On a phone, behind Find | The fastest way for a tech lead |
-| Filter, journey tabs, "Calls of" tabs, grouping | One Filter button | Four ways to narrow one map. The path already names the journey |
-| Live, History, Investigate, the time sentence, Sources | One menu that says "Live, 4 s ago" | All answer "when is this from, and from where" |
-| Filters in use, and the bar that names the worst problem with "go to" | Not solved. Coming from level 2 the cause is already selected; opening the map directly loses both | Needs a place in the product before this header can replace today's |
-| Next steps | Stays | The tech lead's last question |
-| Values, Flow | View | Set once, then forgotten |
-| Export | Share | Says what people want it for |
+| Journeys in words | First row, beside the name | The way out for somebody who did not come for a map |
+| Four counts (declared and seen, ...), Declared vs seen | First row. Where words do not fit, the marks and numbers stay | teia's own; nobody else has them |
+| Live, its age, the time sentence, History, Sources | One button that says "live, 4 s ago" and opens the rest | All answer "when is this from, and from where" |
+| Search | First row | The fastest way for a tech lead |
+| Filter, journeys, "Calls of" | Second row, as many as fit. The others are counted and are in Filter | Four ways to narrow one map |
+| Filters in use | Second row, each with its way out, and Clear all. They take more rows when they need them | A filtered map must never look like the whole one |
+| The worst problem in the view, with "go to" | Beside the filters, after "9 of 16 components" | It belongs to what is filtered |
+| Investigate, Next steps | Second row | The tech lead's last questions |
+| Grouping, Values, Flow | View | Set once, then forgotten |
+| Share, pictures, tables | Export | As before |
 
-The prototype drives the real component from this header. Grouping and "Calls of" would still have to move inside the
-Filter panel, which needs product code.
+What the proposal had and the product does not: the path "All journeys / Checkout / Map" (the link already goes back to
+the page you would come from), and search behind a button on a phone (there was room for it).
 
 Two type sizes are new, 28 and 20 px for the answer. They are part of the proposal, not of
 [design.md](../docs/design.md).

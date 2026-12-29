@@ -71,9 +71,9 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---- top bar ---------------------------------------------------------- */
 header {
-  display: flex; align-items: center; gap: 8px 16px; padding: 8px 14px;
+  display: flex; align-items: center; gap: 6px 12px; padding: 7px 14px;
   background: var(--bg-2); border-bottom: 1px solid var(--line);
-  min-height: 50px; flex-wrap: wrap;
+  min-height: 45px; flex-wrap: wrap;
 }
 /* teia's own page wears the Nilum navy on its top bar, in both themes: the
    brand's one surface. Lime marks what is on or focused there, nothing else. */
@@ -85,7 +85,7 @@ header {
   --ok-text: #46d18a; --warn-text: #ffce4a; --err-text: #ff8f8f;
   color: var(--ink); color-scheme: dark; border-bottom-color: #020a33;
 }
-.brand { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
+.brand { display: flex; align-items: center; gap: 8px; }
 .brand svg { width: 22px; height: 22px; }
 .brand b { font-size: 15px; font-weight: 600; }
 .cluster { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 4px 2px 10px; min-height: 30px; max-width: 100%; }
@@ -94,7 +94,7 @@ header {
 .cluster-name { font-size: 13px; font-weight: 600; padding-right: 6px; overflow-wrap: anywhere; }
 .cluster select { font-weight: 600; max-width: 220px; }
 /* The plan line: the map's grammar with its counts, read like a diff. */
-.rings { display: flex; gap: 2px 4px; flex-wrap: wrap; }
+.rings { display: flex; gap: 2px; flex: none; }
 .ring {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 26px; padding: 0 7px;
   border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer; color: var(--ink-2); font-size: 12px;
@@ -105,15 +105,16 @@ header {
 .ring svg { flex: none; color: var(--ink-2); }
 .gram .hatch { stroke-width: 1; stroke-opacity: .65; }
 .spacer { flex: 1; }
-.live { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--unknown); }
+.live { display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 12px; min-width: 0; }
+.live i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--unknown); }
 .live.on i { background: var(--healthy); }
+.live.warn i { background: var(--degraded); }
 .live.paused i { background: none; border: 1.5px solid var(--muted); } /* a choice, not a health: hollow, not amber */
 .live.error i { background: var(--failing); }
 .live.error span { color: var(--err-text); }
-.search { position: relative; }
+.search { position: relative; flex: 0 1 240px; }
 .search input {
-  width: 240px; height: 30px; background: var(--field); border: 1px solid var(--line-2); border-radius: 6px;
+  width: 100%; height: 30px; background: var(--field); border: 1px solid var(--line-2); border-radius: 6px;
   padding: 0 10px 0 30px; outline: none;
 }
 .search input::placeholder { color: var(--muted); }
@@ -134,11 +135,14 @@ header {
 .btn.on { background: color-mix(in srgb, var(--accent) 13%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .btn.on svg { color: var(--accent); }
 .btn.icon { width: 30px; padding: 0; justify-content: center; }
-#exportBtn svg { width: 13px; height: 13px; margin-right: -2px; }
 select.btn { padding-right: 8px; min-width: 0; max-width: 100%; background: var(--field); }
-.menu { position: relative; }
+/* A long state, such as a failed query, is read in full: the button grows. */
+#liveMenuBtn { height: auto; min-height: 30px; padding: 3px 10px; white-space: normal; text-align: left; }
+.toolbar .btn, #liveMenuBtn { font-size: 12.5px; }
+.menu { position: relative; min-width: 0; }
+.menu > .btn > svg:last-child { width: 13px; height: 13px; margin-right: -2px; }
 .menu-list {
-  position: absolute; right: 0; top: 36px; z-index: 20; background: var(--panel); border: 1px solid var(--line-2);
+  position: absolute; right: 0; top: 34px; z-index: 40; overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--panel); border: 1px solid var(--line-2);
   border-radius: 8px; box-shadow: var(--shadow); padding: 4px; min-width: 210px; display: none;
 }
 .menu.open .menu-list { display: block; }
@@ -147,6 +151,18 @@ select.btn { padding-right: 8px; min-width: 0; max-width: 100%; background: var(
   cursor: pointer; color: var(--ink); text-decoration: none;
 }
 .menu-list button:hover, .menu-list a:hover { background: var(--panel-2); }
+.menu-list button:disabled { opacity: .5; cursor: default; }
+.menu-list .btn { display: flex; justify-content: flex-start; height: auto; min-height: 32px; font-weight: 400; }
+.menu-list .btn[hidden] { display: none; }
+.menu-list .key { margin-left: auto; padding-left: 16px; color: var(--muted); font-size: 12px; }
+.menu-list label { display: block; padding: 6px 10px 8px; color: var(--ink-2); font-size: 12px; }
+.menu-list select.btn { display: block; width: 100%; margin-top: 4px; color: var(--ink); border: 1px solid var(--line-2); }
+#liveList { width: 320px; }
+.menu-list .time-context { padding: 6px 10px 8px; margin: 0; color: var(--ink-2); }
+/* The second row: what narrows the map, what is left, and the tools. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; padding: 4px 14px; border-bottom: 1px solid var(--line); background: var(--bg-2); min-width: 0; }
+.toolbar .btn { height: 28px; }
+.toolbar .ctl { margin-left: auto; }
 
 /* ---- layout ----------------------------------------------------------- */
 main { display: grid; grid-template-columns: minmax(0, 1fr) 410px; min-height: 0; position: relative; }
@@ -247,12 +263,19 @@ details summary { cursor: pointer; color: var(--accent); font-size: 12px; margin
 .why .btn { height: 26px; font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .search .isolate { position: absolute; right: 3px; top: 3px; height: 24px; padding: 0 8px; font-size: 12px; background: var(--panel-2); }
-.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 12px; border-bottom: 1px solid var(--line);
-  background: var(--bg-2); }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1 1 200px; min-width: 0; min-height: 28px; }
+.scope.open-map { flex-wrap: nowrap; overflow: hidden; } /* nothing narrows it: one line, and what does not fit is in Filter */
+.scope :is(.jtab, .caption, .clear)[hidden] { display: none; }
+/* Filters in use are never folded away. A great many scroll, beside Clear all. */
+.chips { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; max-height: 116px; overflow-y: auto; }
 .scope .caption { color: var(--muted); font-size: 12px; margin: 0 2px 0 8px; white-space: nowrap; }
 .filter-btn .count { color: var(--accent); font-weight: 600; font-size: 12px; }
 .fchip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 3px 0 9px; border-radius: 6px; white-space: nowrap;
-  background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--ink); font-size: 12px; font-weight: 500; }
+  min-width: 0; max-width: min(320px, 100%); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--ink); font-size: 12px; font-weight: 500; }
+/* A long name gives way in its middle: names that start alike end apart. */
+.fchip .name { display: flex; min-width: 0; white-space: pre; }
+.fchip .name > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.fchip button { flex: none; }
 .fchip button { height: 20px; min-width: 20px; border: 0; border-radius: 4px; background: none; color: var(--ink-2); cursor: pointer; padding: 0 5px; }
 .fchip button:hover { background: var(--panel-2); color: var(--ink); }
 .fchip button svg { width: 12px; height: 12px; display: block; }
@@ -260,7 +283,6 @@ details summary { cursor: pointer; color: var(--accent); font-size: 12px; margin
 .scope .clear { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
 .filter-panel { position: absolute; z-index: 30; left: 12px; top: 104px; width: min(760px, calc(100% - 24px)); max-height: min(70vh, calc(100% - 130px)); overflow: auto;
   background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px 16px; }
-.time-row { flex-basis: 100%; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .answer-link { flex: none; color: var(--ink-2); font-size: 12px; text-underline-offset: 3px; }
 .answer-link:hover { color: var(--ink); }
 .time-context { min-width: 0; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -287,13 +309,12 @@ details summary { cursor: pointer; color: var(--accent); font-size: 12px; margin
 .jtab .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .jtab .x { margin-left: 2px; color: var(--muted); }
 .scope select.btn { height: 26px; }
-.scope .headline { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12.5px; color: var(--ink-2); }
-.scope .headline b { overflow-wrap: anywhere; }
+.scope .headline { margin-left: auto; padding: 2px 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12.5px; color: var(--ink-2); }
+.scope .headline { overflow-wrap: anywhere; }
 .scope .headline svg { width: 15px; height: 15px; }
 .scope .headline.failing svg { color: var(--err-text); } .scope .headline.degraded svg { color: var(--warn-text); }
 .scope .headline b { color: var(--ink); }
 .scope .headline .btn { height: 24px; padding: 0 8px; font-size: 12px; }
-.teia.panel .scope { padding: 4px 8px; }
 .legend .reasons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .legend .reasons svg { width: 14px; height: 14px; color: var(--ink-2); flex: none; }
 .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 0 6px; font-size: 12px; border: 1px solid var(--line-2); color: var(--ink-2); }
@@ -346,8 +367,20 @@ button.label:hover { border-color: var(--accent); }
   .page main { grid-template-columns: minmax(0, 1fr); }
   .page aside { position: absolute; right: 0; top: 0; bottom: 0; width: min(410px, 90%); z-index: 10; box-shadow: var(--shadow); }
 }
+@container teia (max-width: 360px) {
+  .toolbar .menu > .btn > svg { display: none; }
+  .toolbar .ctl .btn, .toolbar .filter-btn { padding: 0 5px; }
+  .toolbar .menu-list .btn { padding: 7px 10px; }
+}
+/* The header gives up words before it takes a second line: first the round and
+   the label of Declared vs seen, then the labels of the counts, then teia's name
+   beside its mark. fitHeader sets it. */
+header[data-squeeze="3"] .brand b { display: none; }
+header:not([data-squeeze="0"]) .round { display: none; }
+header:is([data-squeeze="2"], [data-squeeze="3"]) .ring > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container teia (max-width: 960px) {
-  .search input { width: 170px; }
+  .search { flex: 1 1 100px; max-width: 240px; }
+  .toolbar.narrowed .scope { order: 3; flex-basis: 100%; }
 }
 /* Slice choices sit in the bar when it has room; narrow maps keep them in Filter. */
 .slice-pick { display: contents; }
@@ -365,13 +398,16 @@ button.label:hover { border-color: var(--accent); }
    the knockouts behind labels take that surface, so nothing reads as a box in a box. */
 .teia.panel { --bg: #181b1f; --card: #1e2128; --card-hi: #252932; --panel: #1e2128; --panel-2: #262a33; --field: #111217; }
 :host([data-theme="light"]) .teia.panel { --bg: #ffffff; --card: #ffffff; --card-hi: #f4f6fa; --panel: #ffffff; --panel-2: #f0f2f5; --field: #ffffff; }
-.teia.panel { grid-template-rows: auto auto 1fr; font-family: inherit; background: transparent; }
-.teia.panel header { min-height: 42px; padding: 4px 8px; gap: 8px; background: transparent; border-bottom: 1px solid var(--line); }
-.teia.panel .scope, .teia.panel #stage { background: transparent; }
+.teia.panel { font-family: inherit; background: transparent; }
+.teia.panel header { min-height: 37px; padding: 4px 8px; gap: 4px 8px; background: transparent; border-bottom: 1px solid var(--line); }
+.teia.panel .toolbar { padding: 4px 8px; }
+.teia.panel .toolbar, .teia.panel #stage { background: transparent; }
 .teia.panel .brand { display: none; }
 .teia.panel .ring b { font-size: 13px; }
-.teia.panel .search input { width: 180px; }
 .teia.panel .btn { height: 28px; }
+.teia.panel .search input { height: 28px; }
+.teia.panel #liveMenuBtn { height: auto; min-height: 28px; }
+.teia.panel .menu-list .btn { height: auto; }
 .teia.panel main { grid-template-columns: minmax(0, 1fr); position: relative; }
 .teia.panel aside {
   position: absolute; right: 0; top: 0; bottom: 0; width: min(400px, 90%); z-index: 10;
@@ -386,23 +422,21 @@ button.label:hover { border-color: var(--accent); }
 .teia.panel .stepsBtn { display: inline-flex; }
 .stepsBtn .count { color: var(--ink); font-weight: 600; font-size: 12px; }
 @container teia (max-width: 640px) {
-  .panel .rings { display: none; }
-  .teia.panel .search input { width: 120px; }
-  .ctl { gap: 4px; }
-  .ctl .btn { padding: 0 8px; font-size: 12px; }
-  .ctl select { width: 150px; }
-}
-@container teia (max-width: 480px) {
-  .teia header { gap: 6px; padding: 6px 8px; min-height: 0; }
-  .teia .brand, .teia .spacer { display: none; }
-  .teia .rings { gap: 4px 12px; }
-  .teia .ring b { font-size: 13px; }
-  .teia .search { flex: 1; min-width: 100px; }
-  .teia .search input { width: 100%; }
-  .teia .btn { height: 28px; }
-  .teia .live, .teia .time-context { font-size: 11px; }
-  .teia .time-context { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .teia .scope { padding: 4px 8px; }
+  .teia header, .teia .toolbar { padding: 5px 8px; gap: 5px 6px; }
+  .teia header { min-height: 0; }
+  .teia :is(.brand, .spacer) { display: none; }
+  .teia .search { max-width: none; }
+  .teia .scope.open-map { display: none; }
+  .toolbar .ctl { gap: 4px; }
+  .toolbar .btn { padding: 0 7px; font-size: 12px; }
+  .toolbar .menu-list .btn { padding: 7px 10px; }
+  .toolbar .filter-btn svg { display: none; }
+  .stepsBtn .next { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stepsBtn .steps { text-transform: capitalize; }
+  .narrowed .fchip { max-width: calc(50% - 3px); }
+  .narrowed .fchip:only-child { max-width: 100%; }
+  .scope .headline { margin-left: 0; gap: 4px 6px; }
+  .scope .headline .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 `;
 
@@ -439,25 +473,41 @@ button.label:hover { border-color: var(--accent); }
     <b class="cluster-name" id="clusterName"></b>
     <select class="btn" id="clusterPick" aria-label="Cluster shown on the map" hidden></select>
   </div>
+  <a class="answer-link" id="answerLink" hidden>Journeys in words</a>
   <div class="rings" id="rings"></div>
   <div class="spacer"></div>
-  <div class="live" id="live" title="Live updates from the discovery engine"><i></i><span>connecting…</span></div>
+  <div class="menu" id="liveMenu">
+    <button type="button" class="btn" id="liveMenuBtn" title="When this data is from, live updates, history and sources" aria-expanded="false" aria-controls="liveList"><span class="live" id="live"><i></i><span>connecting…</span></span>${uiIcon(UI_ICON.chevron)}</button>
+    <div class="menu-list" id="liveList" role="group" aria-label="Time and sources">
+      <p class="time-context" id="timeContext"></p>
+      <button type="button" class="btn" id="liveBtn" title="Follow live updates"></button>
+      <button type="button" class="btn" id="historyBtn" title="Replay a stored discovery snapshot">History</button>
+      <button type="button" class="btn" id="sourcesBtn" title="Where the data comes from, and what each source answered">Sources</button>
+    </div>
+  </div>
   <label class="search">
     ${uiIcon(UI_ICON.search)}
     <input id="search" type="search" placeholder="Search…  e.g. team:checkout" aria-label="Search the map" autocomplete="off" spellcheck="false">
     <button type="button" class="btn isolate" id="isolateBtn" title="Show only what the search names, and what it calls (Shift+Enter)" hidden>Isolate</button>
   </label>
+</header>
+<div class="toolbar" id="toolbar">
+  <button type="button" class="btn filter-btn" id="filterBtn" aria-expanded="false" aria-controls="filterPanel" title="Filter by journey, namespace, team, health, component… (J)"></button>
+  <nav class="scope" id="scope" aria-label="Filters"></nav>
   <div class="ctl">
-    <select class="btn" id="groupBy" title="Group nodes by a label" aria-label="Group nodes by a label"></select>
-    <button type="button" class="btn" id="valuesBtn" title="Traffic and latency on every line (V)"></button>
-    <button type="button" class="btn" id="flowBtn" title="Animate traffic (space)"></button>
-    <button type="button" class="btn" id="liveBtn" title="Follow live updates"></button>
-    <button type="button" class="btn" id="historyBtn" title="Replay a stored discovery snapshot">History</button>
     <button type="button" class="btn" id="exploreBtn" aria-haspopup="dialog">Investigate</button>
-    <button type="button" class="btn stepsBtn" id="stepsBtn" title="Next steps">Next steps <span class="count" id="stepsBadge">0</span></button>
+    <button type="button" class="btn stepsBtn" id="stepsBtn" title="Next steps"><span><span class="next">Next </span><span class="steps">steps</span></span> <span class="count" id="stepsBadge">0</span></button>
+    <div class="menu" id="viewMenu">
+      <button type="button" class="btn" id="viewBtn" title="Grouping, values on the lines and moving traffic" aria-expanded="false" aria-controls="viewList">View ${uiIcon(UI_ICON.chevron)}</button>
+      <div class="menu-list" id="viewList" role="group" aria-label="View">
+        <label>Group by<select class="btn" id="groupBy" title="Group nodes by a label" aria-label="Group nodes by a label"></select></label>
+        <button type="button" class="btn" id="valuesBtn" title="Traffic and latency on every line (V)" aria-keyshortcuts="v"></button>
+        <button type="button" class="btn" id="flowBtn" title="Animate traffic (space)" aria-keyshortcuts="Space"></button>
+      </div>
+    </div>
     <div class="menu" id="exportMenu">
-      <button type="button" class="btn" id="exportBtn" title="Export" aria-haspopup="true" aria-expanded="false">Export ${uiIcon(UI_ICON.chevron)}</button>
-      <div class="menu-list">
+      <button type="button" class="btn" id="exportBtn" title="Share or export" aria-expanded="false" aria-controls="exportList">Export ${uiIcon(UI_ICON.chevron)}</button>
+      <div class="menu-list" id="exportList" role="group" aria-label="Export">
         <button type="button" id="shareBtn">Share this view</button>
         <button type="button" data-export="png">Map as PNG</button>
         <button type="button" data-export="svg">Map as SVG</button>
@@ -467,9 +517,7 @@ button.label:hover { border-color: var(--accent); }
       </div>
     </div>
   </div>
-  <div class="time-row"><div class="time-context" id="timeContext"></div><a class="answer-link" id="answerLink" hidden>Journeys in words</a></div>
-</header>
-<nav class="scope" id="scope" aria-label="Filters"></nav>
+</div>
 <div class="filter-panel" id="filterPanel" role="dialog" aria-label="Filter the map" hidden></div>
 <dialog class="share-dialog" id="shareDialog" aria-label="Share this view"><h2>Share this view</h2><p id="shareContext"></p><label>View link<input id="shareURL" readonly></label><p id="shareStatus" role="status"></p><div class="detail-actions"><button type="button" class="btn" id="copyViewBtn">Copy link</button><button type="button" class="btn" id="closeShareBtn">Close sharing</button></div></dialog>
 <dialog class="share-dialog workspace-dialog" id="investigateDialog" aria-label="Investigation workspace">
@@ -1929,7 +1977,8 @@ button.label:hover { border-color: var(--accent); }
     .seam-line:focus-visible .grip svg { outline: 2px solid var(--accent); outline-offset: 2px; }
     #stage.list-view .seam-line { display: none; }
     .seam-hidden { display: none; }
-    @container teia (max-width: 480px) { #seamBtn { width: 30px; padding: 0; justify-content: center; } #seamBtn span { display: none; } }
+    header:not([data-squeeze="0"]) #seamBtn { width: 30px; padding: 0; justify-content: center; }
+    header:not([data-squeeze="0"]) #seamBtn span { display: none; }
     #seamFlows :is(.node, .edge).focus :is(.card, .line) { stroke: var(--accent); stroke-width: 2; }
   `;
   const SEAM_ICON = '<path d="M10 2.75V17.25M13.25 10H17.25M2.75 10H3.25M6 10H6.5"/>';
@@ -3057,15 +3106,23 @@ button.label:hover { border-color: var(--accent); }
       $('#timeContext').textContent = temporalText(state.snap, opts);
       $('#timeContext').title = opts.requestedRange ? `Dashboard requests ${opts.requestedRange.from} – ${opts.requestedRange.to}. Collection time is not the age of the original measurement.` : 'Collection time is not the age of the original measurement. A source lookback is its query window.';
       const l = $('#live');
-      if (opts.comparison) { l.className = 'live paused'; l.querySelector('span').textContent = 'frozen capture'; return; }
+      const at = state.snap?.generatedAt ? new Date(state.snap.generatedAt) : null;
+      const when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
+      const sources = state.snap?.sources || [], down = sources.filter(s => s.state === 'error').length, part = sources.filter(s => s.state === 'degraded').length;
+      $('#sourcesBtn').replaceChildren('Sources', down || part ? el('span', { class: 'key' }, [down && `${down} down`, part && `${part} in part`].filter(Boolean).join(', ')) : '');
+      if (opts.comparison) { l.className = 'live paused'; l.querySelector('span').textContent = 'frozen capture' + when; return; }
       if (state.error) { l.className = 'live error'; l.querySelector('span').textContent = state.error; return; }
-      if (state.snap?.timeMode === 'historical') { l.className = 'live paused'; l.querySelector('span').textContent = 'historical snapshot'; return; }
-      l.className = 'live ' + (!state.live ? 'paused' : state.connected ? 'on' : '');
+      if (state.snap?.timeMode === 'historical') { l.className = 'live paused'; l.querySelector('span').textContent = 'historical snapshot' + when; return; }
+      l.className = 'live ' + (!state.live ? 'paused' : !state.connected ? '' : down ? 'warn' : 'on');
       const since = opts.api && state.snap ? new Date(state.snap.generatedAt).getTime() : state.lastData;
       const ago = since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : 0;
-      l.querySelector('span').textContent = !state.live ? 'paused'
-        : !state.connected ? (opts.api ? 'reconnecting…' : 'waiting for data…')
-          : opts.api ? `live · round ${state.snap?.round ?? '–'} · ${ago}s ago` : `received ${ago}s ago`;
+      // Whatever the state, how old the data is stays in sight.
+      const age = since ? ` · ${ago < 120 ? ago + 's' : fmtSec(ago)} ago` : '';
+      l.querySelector('span').replaceChildren(...!state.live ? ['paused' + age]
+        : !state.connected ? [(opts.api ? 'reconnecting…' : 'waiting for data…') + age]
+          : opts.api ? ['live', el('span', { class: 'round' }, ` · round ${state.snap?.round ?? '–'}`), age]
+            : [`${state.snap?.timeMode === 'current' ? 'current state' : 'query data'} · received${age.slice(2)}`],
+      down ? ` · ${down} ${down === 1 ? 'source' : 'sources'} down` : '');
     }
 
     function renderLegend() {
@@ -3146,18 +3203,19 @@ button.label:hover { border-color: var(--accent); }
       const f = state.filters;
       const edgeFilters = ['ok', 'ghost', 'stale'].filter(st => !state.states[st]).length + state.signals.size;
       const count = f.journeys.length + activeFacets(f).reduce((a, [, v]) => a + v.length, 0) + edgeFilters;
-      const parts = [el('button', {
-        type: 'button', class: 'btn filter-btn', id: 'filterBtn', 'aria-expanded': String(filterPanelOpen()), 'aria-controls': 'filterPanel',
-        title: 'Filter by journey, namespace, team, health, component… (J)', onclick: ev => { ev.stopPropagation(); setFilterPanel(!filterPanelOpen()); },
-      }, iconSVG(UI_ICON.filter), 'Filter', count ? el('span', { class: 'count' }, String(count)) : null)];
-      const chip = (label, onRemove) => el('span', { class: 'fchip' }, label, el('button', { type: 'button', 'aria-label': 'Remove ' + label, title: 'Remove', onclick: onRemove }, iconSVG(UI_ICON.x)));
-      for (const j of f.journeys) parts.push(chip(filterLabel('journey', j), () => toggleFacet('journey', j)));
-      for (const [k, vs] of activeFacets(f)) for (const v of vs) parts.push(chip(filterLabel(k, v), () => toggleFacet(k, v)));
-      for (const st of ['ok', 'ghost', 'stale']) if (!state.states[st]) parts.push(chip(`without ${STATE_LABEL[st]}`, () => toggleEdgeState(st)));
-      for (const sg of state.signals) parts.push(chip(`seen by ${SIGNAL[sg]?.label.toLowerCase() || sg}`, () => toggleSignal(sg)));
+      $('#filterBtn').replaceChildren(iconSVG(UI_ICON.filter), 'Filter', ...count ? [el('span', { class: 'count' }, String(count))] : []);
+      const parts = [], chips = [];
+      const chip = (label, onRemove) => el('span', { class: 'fchip', title: label }, chipName(label), el('button', { type: 'button', 'aria-label': 'Remove ' + label, title: 'Remove', onclick: onRemove }, iconSVG(UI_ICON.x)));
+      for (const j of f.journeys) chips.push(chip(filterLabel('journey', j), () => toggleFacet('journey', j)));
+      for (const [k, vs] of activeFacets(f)) for (const v of vs) chips.push(chip(filterLabel(k, v), () => toggleFacet(k, v)));
+      for (const st of ['ok', 'ghost', 'stale']) if (!state.states[st]) chips.push(chip(`without ${STATE_LABEL[st]}`, () => toggleEdgeState(st)));
+      for (const sg of state.signals) chips.push(chip(`seen by ${SIGNAL[sg]?.label.toLowerCase() || sg}`, () => toggleSignal(sg)));
+      const slices = sliceBar();
+      if (state.slice) chips.push(slices.shift());
+      if (chips.length) parts.push(el('span', { class: 'chips' }, ...chips));
       if (count) {
         parts.push(el('button', { type: 'button', class: 'clear', onclick: () => { state.states = { ok: true, ghost: true, stale: true }; state.signals.clear(); store.set('states', state.states); store.set('signals', []); setFilters(emptyFilters()); } }, 'Clear all'));
-      } else {
+      } else if (!chips.length) {
         const names = journeyNames(state.snap, state.jkey);
         if (names.length) {
           parts.push(el('span', { class: 'caption' }, 'Journeys'));
@@ -3167,13 +3225,16 @@ button.label:hover { border-color: var(--accent); }
               el('i', { class: 'dot', style: `background:${css('--' + health)}`, 'aria-hidden': 'true' }), name,
               health === 'healthy' ? null : el('span', { class: 'sr-only' }, health === 'unknown' ? ' (cannot tell)' : ` (${health})`)));
           }
-          if (names.length > 8) parts.push(el('span', { class: 'caption' }, `+${names.length - 8} in Filter`));
         }
       }
-      parts.push(...sliceBar());
+      parts.push(...slices);
+      const narrowed = chips.length > 0;
+      if (!narrowed) parts.push(el('button', { type: 'button', class: 'clear', id: 'moreInFilter', 'data-rest': String(Math.max(0, journeyNames(state.snap, state.jkey).length - 8)), hidden: '', onclick: ev => { ev.stopPropagation(); setFilterPanel(true); } }));
+      bar.classList.toggle('open-map', !narrowed);
+      $('#toolbar').classList.toggle('narrowed', narrowed);
       if (state.scope) {
         const sc = state.scope, why = journeyWhy(state.snap, sc);
-        const line = el('span', { class: 'headline ' + why.health }, el('span', {}, `${sc.roles.size}${sc.truncated ? '+' : ''} components`));
+        const line = el('span', { class: 'headline ' + why.health }, el('span', {}, `${sc.roles.size}${sc.truncated ? '+' : ''} of ${state.snap.nodes.length}`, el('span', { class: 'unit' }, ' components')));
         if (why.reason) {
           line.append(iconSVG(REASON[why.reason.cause].icon), el('b', {}, why.subject.replace('->', ' → ')), reasonTag(why.reason, why.more),
             el('button', { type: 'button', class: 'btn', title: 'Show it on the map', onclick: () => locate(why.subject) }, 'go to'));
@@ -3183,8 +3244,38 @@ button.label:hover { border-color: var(--accent); }
           line.append(` · cannot tell: no first-hand health for ${why.blindStart[0]}${why.blindStart.length > 1 ? ` and ${why.blindStart.length - 1} more` : ''}`);
         }
         parts.push(line);
+      } else if (edgeFilters) {
+        const shown = state.snap.edges.filter(e => state.states[e.state] && (!state.signals.size || e.signals.some(sg => state.signals.has(sg)))).length;
+        parts.push(el('span', { class: 'headline' }, `${shown} of ${state.snap.edges.length} connections`));
       }
       bar.replaceChildren(...parts);
+      fitHeader();
+    }
+    // chipName keeps both ends of a long name on a chip.
+    function chipName(label) {
+      const letters = [...label];
+      return el('span', { class: 'name' }, el('span', {}, letters.length > 24 ? letters.slice(0, -9).join('') : label), letters.length > 24 ? el('span', {}, letters.slice(-9).join('')) : null);
+    }
+    // fitHeader keeps the header short: it gives up words before it takes
+    // another line, and choices that do not fit the second row stay in Filter.
+    function fitHeader() {
+      const bar = $('header'), search = $('.search'), first = [...bar.children].find(e => e.offsetHeight);
+      if (!first) return; // not laid out yet
+      for (const step of ['0', '1', '2', '3']) {
+        bar.dataset.squeeze = step;
+        if (search.offsetTop < first.offsetTop + first.offsetHeight) break;
+      }
+      const row = $('#scope'), more = $('#moreInFilter');
+      if (!more || !row.clientWidth) return;
+      const choices = [...row.querySelectorAll('.jtab')], captions = [...row.querySelectorAll('.caption')], rest = Number(more.dataset.rest);
+      for (const e of [...choices, ...captions]) e.hidden = false;
+      let out = rest;
+      const say = () => { more.hidden = !out; more.textContent = `+${out} in Filter`; };
+      say();
+      while (row.scrollWidth > row.clientWidth && choices.length) {
+        choices.pop().hidden = true; out++; say();
+        for (const c of captions) { let next = c.nextElementSibling; while (next?.classList.contains('jtab') && next.hidden) next = next.nextElementSibling; c.hidden = !next?.classList.contains('jtab'); }
+      }
     }
 
     // sliceBar offers the business dimension values seen on calls, and says
@@ -3196,7 +3287,7 @@ button.label:hover { border-color: var(--accent); }
       const pickable = !!opts.api || typeof opts.onSliceChange === 'function';
       if (state.slice) {
         const label = sliceLabel(state.slice);
-        const out = [el('span', { class: 'fchip slice' }, 'Calls of ' + label,
+        const out = [el('span', { class: 'fchip slice', title: 'Calls of ' + label }, chipName('Calls of ' + label),
           pickable ? el('button', { type: 'button', 'aria-label': 'Show every call', title: 'Show every call', onclick: () => setSlice('') }, iconSVG(UI_ICON.x)) : null)];
         if (sl && !sl.matched) out.push(el('span', { class: 'caption slice-note' }, 'no call carried this selection'));
         else if (sl) out.push(el('span', { class: 'caption slice-note', title: 'Rates, errors and latencies come only from these calls. Node readings from exporters stay node-wide.' }, 'metrics of these calls only'));
@@ -3223,16 +3314,39 @@ button.label:hover { border-color: var(--accent); }
     // ----------------------------------------------------- the filter panel
     const filterPanelOpen = () => !$('#filterPanel').hidden;
     let panelQuery = '', panelAdvanced = false;
-    function setFilterPanel(open) {
+    function setFilterPanel(open, refocus = true) {
       const panel = $('#filterPanel');
       panel.hidden = !open;
       $('#filterBtn')?.setAttribute('aria-expanded', String(open));
       if (open) {
-        const top = $('#scope').getBoundingClientRect().bottom - app.getBoundingClientRect().top;
+        for (const box of menus) setMenu(box, false);
+        const top = $('#toolbar').getBoundingClientRect().bottom - app.getBoundingClientRect().top;
         panel.style.top = `${top}px`;
         panel.style.maxHeight = `${Math.max(48, app.clientHeight - top - 8)}px`;
         renderFilterPanel(); panel.querySelector('input')?.focus();
-      } else $('#filterBtn')?.focus();
+      } else if (refocus) $('#filterBtn').focus();
+    }
+    // Menus are plain disclosures: a button and the controls it shows. The map
+    // clips what leaves it, so a list is placed, and scrolls, inside the map.
+    const menus = [...app.querySelectorAll('.menu')];
+    const menuOpen = box => box.classList.contains('open');
+    function setMenu(box, open, refocus = false) {
+      const button = box.querySelector('button'), list = box.querySelector('.menu-list');
+      if (open === menuOpen(box)) return;
+      box.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+      if (!open) { if (refocus) button.focus(); return; }
+      for (const other of menus) if (other !== box) setMenu(other, false);
+      if (filterPanelOpen()) setFilterPanel(false, false);
+      placeMenu(box);
+      list.querySelector(':is(button, a, select):not([hidden], :disabled)')?.focus({ preventScroll: true });
+    }
+    function placeMenu(box) {
+      const list = box.querySelector('.menu-list'), a = app.getBoundingClientRect(), b = box.getBoundingClientRect(), zoom = a.width / app.offsetWidth || 1;
+      Object.assign(list.style, { maxHeight: `${a.height / zoom - 16}px`, maxWidth: `${a.width / zoom - 16}px`, right: 'auto', left: '0', top: '0' });
+      const r = list.getBoundingClientRect(), gap = 8 * zoom;
+      list.style.left = `${(Math.max(a.left + gap, Math.min(b.right - r.width, a.right - gap - r.width)) - b.left) / zoom}px`;
+      list.style.top = `${(Math.max(a.top + gap, Math.min(b.bottom + gap / 2, a.bottom - gap - r.height)) - b.top) / zoom}px`;
     }
     function toggleEdgeState(st) { state.states[st] = !state.states[st]; store.set('states', state.states); renderAll(); if (filterPanelOpen()) renderFilterPanel(); }
     // soloEdgeState shows only one kind of communication; again, all of them.
@@ -3336,7 +3450,8 @@ button.label:hover { border-color: var(--accent); }
     function renderButtons() {
       syncSharedURL();
       const flow = $('#flowBtn');
-      flow.replaceChildren(iconSVG(state.flow ? UI_ICON.pause : UI_ICON.play), 'Flow');
+      const key = text => el('span', { class: 'key', 'aria-hidden': 'true' }, text);
+      flow.replaceChildren(iconSVG(state.flow ? UI_ICON.pause : UI_ICON.play), 'Flow', key('Space'));
       flow.classList.toggle('on', state.flow);
       flow.setAttribute('aria-pressed', String(state.flow));
       svg.classList.toggle('flowing', state.flow);
@@ -3349,7 +3464,7 @@ button.label:hover { border-color: var(--accent); }
       $('#historyBtn').hidden = !opts.api;
       $('#exploreBtn').hidden = !!opts.comparison;
       const values = $('#valuesBtn');
-      values.replaceChildren(iconSVG(UI_ICON.values), 'Values');
+      values.replaceChildren(iconSVG(UI_ICON.values), 'Values', key('V'));
       values.classList.toggle('on', state.values);
       values.setAttribute('aria-pressed', String(state.values));
     }
@@ -4648,6 +4763,8 @@ button.label:hover { border-color: var(--accent); }
       if ($('#shareDialog').open || $('#historyDialog').open || $('#investigateDialog').open) return;
       const t = ev.composedPath()[0];
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const menu = ev.key === 'Escape' && menus.find(menuOpen);
+      if (menu) { ev.preventDefault(); ev.stopPropagation(); setMenu(menu, false, true); return; }
       if (ev.key === 'Escape' && filterPanelOpen()) { ev.preventDefault(); ev.stopPropagation(); setFilterPanel(false); return; }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) { if (ev.key === 'Escape') t.blur(); return; }
       const onControl = t && (t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY');
@@ -4730,10 +4847,20 @@ button.label:hover { border-color: var(--accent); }
     $('#zoomIn').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); });
     $('#zoomOut').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); });
     $('#resetBtn').addEventListener('click', () => { state.positions = {}; store.set(posKey(), {}); topologyKey = ''; renderMap(); fit(); });
-    const setMenu = open => { $('#exportMenu').classList.toggle('open', open); $('#exportBtn').setAttribute('aria-expanded', String(open)); };
-    $('#exportBtn').addEventListener('click', ev => { ev.stopPropagation(); setMenu(!$('#exportMenu').classList.contains('open')); });
+    for (const box of menus) {
+      box.querySelector('button').addEventListener('click', () => setMenu(box, !menuOpen(box)));
+      // Tab past either end leaves the menu, and closes it.
+      box.addEventListener('focusout', ev => { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) setMenu(box, false); });
+    }
+    // Outside the map too: a panel shares its page with others.
+    const outside = ev => { for (const box of menus) if (!ev.composedPath().includes(box)) setMenu(box, false); };
+    document.addEventListener('pointerdown', outside);
+    $('#filterBtn').addEventListener('click', ev => { ev.stopPropagation(); setFilterPanel(!filterPanelOpen()); });
+    $('#sourcesBtn').addEventListener('click', () => { setDrawer(true); showTab('sources'); $('#tab-sources').focus(); });
     app.addEventListener('click', ev => {
-      setMenu(false);
+      // Doing something closes its menu; switching something on or off does not.
+      const open = menus.find(menuOpen), done = open && ev.composedPath().find(x => x.matches?.('.menu-list :is(button, a)'));
+      if (done && !done.hasAttribute('aria-pressed')) setMenu(open, false, open.contains(root.activeElement));
       if (filterPanelOpen() && !ev.composedPath().some(x => x === $('#filterPanel') || x?.id === 'filterBtn')) setFilterPanel(false);
     });
     app.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => exportMap(b.dataset.export)));
@@ -4771,7 +4898,7 @@ button.label:hover { border-color: var(--accent); }
     $('#historyForm').addEventListener('submit', event => { event.preventDefault(); listHistory(); });
     $('#currentBtn').addEventListener('click', () => replay(''));
     $('#closeHistoryBtn').addEventListener('click', () => $('#historyDialog').close());
-    $('#historyDialog').addEventListener('close', () => $('#historyBtn').focus());
+    $('#historyDialog').addEventListener('close', () => $('#liveMenuBtn').focus());
     svg.addEventListener('wheel', onWheel, { passive: false });
     svg.addEventListener('pointerdown', onPointerDown);
     svg.addEventListener('pointermove', onPointerMove);
@@ -4783,6 +4910,7 @@ button.label:hover { border-color: var(--accent); }
     keyTarget.addEventListener('keydown', onKey);
     // Resizing refits the map until the viewer pans or zooms it themselves.
     const resizeObs = new ResizeObserver(() => {
+      fitHeader();
       if (state.snap && !state.userMoved) state.fitted = fit() || state.fitted;
       revealSelection();
     });
@@ -4907,6 +5035,7 @@ button.label:hover { border-color: var(--accent); }
         schemeMQ.removeEventListener('change', onScheme);
         motionMQ.removeEventListener('change', onMotion);
         keyTarget.removeEventListener('keydown', onKey);
+        document.removeEventListener('pointerdown', outside);
         if (es) { es.close(); es = null; }
         app.remove();
       },

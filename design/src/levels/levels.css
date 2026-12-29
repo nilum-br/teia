@@ -106,21 +106,6 @@ nav[aria-label="Level"] button:hover { color: var(--ink); }
 .map-level { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .map-body { min-height: 0; position: relative; }
 .map-head { background: var(--bg-2); color: var(--ink); padding: 8px 14px; display: grid; gap: 8px; z-index: 5; }
-.map-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.counts { display: flex; flex-wrap: wrap; gap: 2px; }
-.counts button { min-height: 30px; padding: 2px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; }
-.counts button:hover { background: var(--panel-2); color: var(--ink); }
-.counts button { display: inline-flex; align-items: center; gap: 7px; }
-.on-phone { display: none; }
-.map-find { min-height: 30px; width: 230px; padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--field); }
-.menu > div .mark { margin-right: 8px; }
-.menu { position: relative; }
-.menu summary { list-style: none; display: flex; align-items: center; gap: 6px; }
-.menu summary::-webkit-details-marker { display: none; }
-.menu summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.menu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; display: grid; min-width: 220px; padding: 4px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); }
-.menu > div button { min-height: 32px; padding: 4px 10px; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
-.menu > div button:hover { background: var(--panel-2); }
 
 .system { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; margin: 22px 0 0; }
 .system > li { position: relative; padding-top: 14px; border-top: 2px solid var(--ink-2); }
@@ -158,10 +143,6 @@ nav[aria-label="Level"] button:hover { color: var(--ink); }
   .briefing-bar { padding: 12px 16px; }
   .briefing main { padding: 20px 16px 48px; }
   .item, .para { grid-template-columns: minmax(0, 1fr); }
-  .on-wide { display: none !important; }
-  .on-phone { display: block; }
-  .on-phone.whole { flex-basis: 100%; }
-  .map-find { width: 100%; }
   .tokens.moves th:nth-child(2), .tokens.moves td:nth-child(2) { display: table-cell; }
 }
 .only-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
