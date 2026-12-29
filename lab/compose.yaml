@@ -160,9 +160,10 @@ services:
       TELEMETRY: "off"
       MESH: istio
       MESH_NAMESPACE: shop-mesh
-      # One answer in ten takes 900 ms (a lock, a cold cache): its p95 turns
-      # amber, and so do its callers, which the map traces back to it.
-      SLOW_RATE: "0.1"
+      # One answer in five takes 900 ms (a lock, a cold cache): its p95 turns
+      # amber, and so do its callers, which the map traces back to it. At one in
+      # ten, about 100 requests a window, chance alone left p95 green at times.
+      SLOW_RATE: "0.2"
       SLOW_FOR: 900ms
 
   # --- what nobody instrumented ---------------------------------------------
