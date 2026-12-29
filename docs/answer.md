@@ -25,8 +25,28 @@ tested with people in those roles yet; [the script](usability-levels.md) is read
   when history is off.
 - **What teia has no data for**: customers, revenue, service targets and deploys.
 
-A journey opens the map filtered to it, with the part where the trail ends selected. That is where teia finds no
-deeper reason, not a proven cause. **Copy as text** gives the same answer for a message.
+**Copy as text** gives the same answer for a message.
+
+## One journey
+
+A journey opens its own page, `answer.html?journey=checkout`:
+
+- **The verdict**, and how far teia sees in this journey. The numbers add up to the parts drawn: seen first-hand, out of
+  sight, only declared, third parties.
+- **What a call goes through**: every part with its state, its team and who calls it, step by step. On a wide screen a
+  line joins each caller to what it calls in the next step. Calls within a step or back to an earlier one are only in
+  the words. A long step shows its first eight parts and always those on the way to the trouble.
+- **Where the trail ends**: the calls from the start to the trouble. That is where teia finds no deeper reason, not
+  proof that it started there.
+- **Who to ask**, and since when.
+- **Where files and traffic disagree**: calls nobody declared, and declared calls not seen. A declared call whose
+  caller teia cannot see inside is counted as not checked, never as missing.
+
+**Open the map at ...** opens the map filtered to the journey with that part selected. Every part and every call that
+disagrees opens the map at itself. From a map filtered to one journey, **This journey in words** leads back.
+
+A name no part carries is said to be missing, with the journeys teia does see. A journey that disappears while the page
+is open is said to be gone, and since when.
 
 ## What the words mean
 
@@ -51,5 +71,6 @@ The page is one more file beside the map's, so it works under any path prefix th
 rule, and has the same [token](configuration.md): open `/?token=...` once, then `answer.html`. It reads the API the map
 reads and adds nothing to it.
 
-`?cluster=`, `?journeyKey=` and `?theme=` work as on the map; `?by=team` opens it by team. `team` and `namespace` as the
+`?journey=` opens one journey, and `?from=web` what comes in through one part. A `?journey=` link to the map still opens
+the map. `?cluster=`, `?journeyKey=` and `?theme=` work as on the map; `?by=team` opens it by team. `team` and `namespace` as the
 journey key count as a grouping, not as journeys.

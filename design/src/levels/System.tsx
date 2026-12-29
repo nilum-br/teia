@@ -21,7 +21,7 @@ export function System() {
   const { reading } = useScene('failing'), checkout = reading.journeys.find(j => j.name === 'checkout');
   return (
     <Page wide title="Proposal: one truth, three levels" lead="Not three dashboards and no question about your role. Everybody arrives on the same answer and goes down as far as the question needs. The numbers, the marks and the words are the same at each level.">
-      <p className="proposal-note">Level 1 is in teia at answer.html; levels 2 and 3 as drawn here are not. Research, sources and open decisions are in <code>design/levels.md</code>.</p>
+      <p className="proposal-note">Levels 1 and 2 are in teia at answer.html; level 3 as drawn here is not. Research, sources and open decisions are in <code>design/levels.md</code>.</p>
       <ol className="system">{LEVELS.map((l, i) => (
         <li key={l.name}>
           <h2>{l.name}</h2>

@@ -84,7 +84,7 @@ test('all well', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('one journey failing leads to the map with the part selected, and back', async ({ page }) => {
+test('one journey failing leads to its page, then to the map with the part selected, and back', async ({ page }) => {
   await open(page, { snapshot: failing() });
   await expect(title(page)).toHaveText('Checkout is failing.');
   await expect(row(page, 'Checkout')).toContainText('18% of the calls coming in fail.');
@@ -93,10 +93,15 @@ test('one journey failing leads to the map with the part selected, and back', as
   await expect(row(page, 'Browse')).toContainText('Working');
   await expect(page.locator('main')).not.toContainText(/\bcause/i);
   await page.getByRole('link', { name: 'Checkout', exact: true }).click();
+  await expect(page).toHaveURL(/\/apps\/teia\/answer\.html\?journey=checkout$/);
+  await expect(title(page)).toHaveText('Checkout is failing.');
+  await page.getByRole('link', { name: 'Open the map at db' }).click();
   await expect(page).toHaveURL(/\/apps\/teia\/\?journey=checkout&select=db$/);
   await expect(page.locator('#pane-details h2').first()).toContainText('db');
-  await page.getByRole('link', { name: 'Journeys in words' }).click();
-  await expect(title(page)).toHaveText('Checkout is failing.');
+  await page.getByRole('link', { name: 'This journey in words' }).click();
+  await expect(page).toHaveURL(/answer\.html\?journey=checkout$/);
+  await page.getByRole('link', { name: 'All journeys' }).click();
+  await expect(page).toHaveURL(/answer\.html$/);
   await page.getByRole('link', { name: 'Whole map' }).click();
   await expect(page).toHaveURL(/\/apps\/teia\/$/);
 });
@@ -119,7 +124,7 @@ test('without journeys it says so, and groups by a label that exists', async ({ 
   await expect(group).toBeFocused();
   await expect(page).toHaveURL(/\?by=team$/);
   await expect(page.getByRole('link', { name: 'Shop', exact: true })).toHaveAttribute('href', /journey=shop/);
-  await expect(page.getByRole('link', { name: 'Shop', exact: true })).toHaveAttribute('href', /journeyKey=team/);
+  await expect(page.getByRole('link', { name: 'Shop', exact: true })).toHaveAttribute('href', /by=team/);
 });
 
 test('by team and back: a click shows at once, and teams never pass for journeys', async ({ page }) => {
@@ -133,8 +138,12 @@ test('by team and back: a click shows at once, and teams never pass for journeys
   });
   expect(await pressed()).toBe('By team');
   await page.getByRole('link', { name: 'Shop', exact: true }).click();
+  await expect(title(page)).toHaveText('Shop is failing.');
+  await page.getByRole('link', { name: 'Open the map at db' }).click();
   await expect(page).toHaveURL(/journeyKey=team/);
-  await page.getByRole('link', { name: 'Journeys in words' }).click();
+  await page.getByRole('link', { name: 'This journey in words' }).click();
+  await expect(title(page)).toHaveText('Shop is failing.');
+  await page.getByRole('link', { name: 'All journeys' }).click();
   await expect(page.getByRole('heading', { name: 'What each team runs and depends on' })).toBeVisible();
   await page.getByRole('button', { name: 'By journey' }).click();
   await expect(page.getByRole('link', { name: 'Checkout', exact: true })).toBeVisible();
@@ -262,4 +271,143 @@ test('the map has the link only where teia serves it', async ({ page }) => {
     w.TeiaUI.mount(host, { mode: 'panel', answer: 'answer.html' });
   });
   await expect(page.locator('#panel #answerLink')).toBeHidden();
+});
+
+// ---------------------------------------------------------- one journey
+
+const knot = (page: Page, id: string) => page.locator(`[data-part="${id}"]`);
+const outside = (id: string) => node(id, '', { kind: 'external', visibility: 'partial', labels: { team: '' } });
+/** Two services at the same step, and a third party only the second one calls. */
+const shop = () => snapshot([
+  node('web', 'checkout'), node('basket', 'checkout'), node('payments', 'checkout', { health: 'failing', reasons: full }), outside('card'),
+], [edge('web', 'basket'), edge('web', 'payments', { health: 'failing', reason: 'charge the card', errorRate: .2 }), edge('payments', 'card'), edge('basket', 'payments', { state: 'ghost', declared: false })]);
+
+test('a journey: a line leaves the part that calls, not its column', async ({ page }) => {
+  const { errors, asked } = await open(page, { snapshot: shop() }, '?journey=checkout');
+  await expect(title(page)).toHaveText('Checkout is failing.');
+  await expect(page.locator('.sight')).toContainText('This journey has 4 parts: teia sees 3 first-hand and sees 1 third party only from the outside (card).');
+  await expect(knot(page, 'card')).toContainText('Called by payments.');
+  await expect(knot(page, 'payments')).toContainText('Failing: 97% of connections in use.');
+  await expect(page.locator('.wires path')).toHaveCount(3);
+  // The last line drawn between the last two steps ends at card and starts level with payments.
+  const start = await page.evaluate(() => {
+    const root = document.querySelector('#teia')!.shadowRoot!, walk = root.querySelector('.walk')!.getBoundingClientRect();
+    const middle = (id: string) => { const b = root.querySelector(`[data-part="${id}"]`)!.getBoundingClientRect(); return b.top + b.height / 2 - walk.top; };
+    const paths = [...root.querySelectorAll('.wires path')].map(p => p.getAttribute('d')!.match(/[\d.]+/g)!.map(Number));
+    const into = paths.filter(p => Math.abs(p.at(-1)! - middle('card')) < 1);
+    return { n: into.length, off: Math.abs(into[0][1] - middle('payments')), other: Math.abs(into[0][1] - middle('basket')) };
+  });
+  expect(start.off).toBeLessThan(1);
+  expect(start.other).toBeGreaterThan(20);
+  await expect(page.getByRole('link', { name: 'basket → payments' })).toHaveAttribute('href', /select=basket-%3Epayments/);
+  await expect(page.locator('main')).not.toContainText(/\bcause/i);
+  await expect(page).toHaveTitle('Checkout · teia');
+  // The journey page has no use for stored rounds, so it does not ask.
+  expect(asked.filter(a => a.includes('history'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a journey on a phone: steps run down and say who calls whom', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.unrouteAll();
+    await open(page, { snapshot: shop() }, '?journey=checkout');
+    await expect(page.getByText('Step 3')).toBeVisible();
+    await expect(page.locator('.wires')).toBeHidden();
+    await expect(knot(page, 'card')).toContainText('Called by payments.');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('a journey in every other state', async ({ page }) => {
+  const s = snapshot([node('a', 'fine'), node('b', 'slow', { health: 'degraded' }), node('c', 'hidden', { visibility: 'partial' }), node('d', 'half'), node('db', '', { kind: 'database', visibility: 'partial' }), node('x', 'ring'), node('y', 'ring')],
+    [edge('d', 'db'), edge('x', 'y'), edge('y', 'x')]);
+  for (const [journey, first, says] of [
+    ['fine', 'Fine is working.', 'No part is past its health rule.'],
+    ['slow', 'Slow is degraded.', 'b is degraded, and teia was not told why.'],
+    ['hidden', 'Hidden: teia cannot tell.', 'teia sees too little of this journey to rule it out'],
+    ['half', 'Half shows no problem in sight.', 'No part teia can judge is past its health rule.'],
+    ['ring', 'Ring is working.', 'Called by y.'],
+  ]) {
+    await page.unrouteAll();
+    await open(page, { snapshot: s }, `?journey=${journey}`);
+    await expect(title(page)).toHaveText(first);
+    await expect(page.locator('main')).toContainText(says);
+    if (journey === 'hidden') await expect(page.locator('#teia')).not.toContainText(/healthy|working/i);
+  }
+});
+
+test('a journey nobody has, and one that disappears while the page is open', async ({ page }) => {
+  await open(page, { snapshot: failing() }, '?journey=chekout');
+  await expect(title(page)).toHaveText('teia finds no journey called “chekout”.');
+  await expect(page.locator('main')).not.toContainText('What a call goes through');
+  await page.getByRole('link', { name: 'Checkout' }).click();
+  await expect(title(page)).toHaveText('Checkout is failing.');
+
+  await push(page, snapshot([node('web', 'browse')]));
+  await expect(title(page)).toHaveText('“checkout” is no longer on the map.');
+  await expect(page.locator('.rest')).toContainText(/teia last saw it at \d\d:\d\d:\d\d\./);
+  await expect(page.locator('.only-heard[role="status"]')).toHaveText('“checkout” is no longer on the map.');
+  await expect(page.locator('[data-part]')).toHaveCount(0);
+  await expect(page.locator('.wires path')).toHaveCount(0);
+  await push(page, failing());
+  await expect(title(page)).toHaveText('Checkout is failing.');
+});
+
+test('a journey by keyboard, through a live update', async ({ page }) => {
+  await open(page, { snapshot: well() }, '?journey=checkout');
+  await expect(title(page)).toHaveText('Checkout is working.');
+  await knot(page, 'db').focus();
+  await push(page, failing());
+  await expect(title(page)).toHaveText('Checkout is failing.');
+  await expect(knot(page, 'db')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\?journey=checkout&select=db$/);
+});
+
+test('a journey of 64 parts in 300: short at first, whole on request, quick to redraw', async ({ page }) => {
+  const s = many(), extra = Array.from({ length: 60 }, (_, i) => node(`wide-${i}`, 'wide'));
+  s.nodes = [...s.nodes.slice(0, 236), ...extra, node('door', 'wide'), node('m', 'wide'), node('n', 'wide'), node('z-db', '', { kind: 'database', health: 'failing', reasons: full })];
+  const ids = new Set(s.nodes.map(n => n.id));
+  s.edges = [...s.edges.filter(e => ids.has(e.from) && ids.has(e.to)), ...extra.map(n => edge('door', n.id)), edge('door', 'm'), edge('m', 'n'), edge('n', 'z-db', { health: 'failing' })];
+  await open(page, { snapshot: s }, '?journey=wide');
+  await expect(knot(page, 'z-db')).toBeVisible();
+  await expect(page.getByText('and 53 more, none in trouble')).toBeVisible();
+  await page.getByRole('button', { name: 'Show all 64 parts' }).click();
+  await expect(page.locator('[data-part]')).toHaveCount(64);
+  await expect(page.getByRole('button', { name: 'Show fewer parts' })).toBeFocused();
+  s.nodes[240].health = 'degraded';
+  const ms = await page.evaluate(next => { const start = performance.now(); (window as unknown as StreamWindow).push(next); return performance.now() - start; }, s);
+  test.info().annotations.push({ type: 'redraw', description: `${Math.round(ms)} ms` });
+  expect(ms).toBeLessThan(1000); // a guard against a runaway, not a benchmark
+});
+
+test('a way in without journeys, and an address that names its cluster and label', async ({ page }) => {
+  await open(page, { snapshot: snapshot([node('web', ''), node('orders', '')], [edge('web', 'orders')]) });
+  await page.getByRole('link', { name: 'Through web' }).click();
+  await expect(title(page)).toHaveText('What comes in through web is working.');
+  await expect(page.getByRole('link', { name: 'Open the map' })).toHaveAttribute('href', /journey=from%3Aweb/);
+
+  await page.unrouteAll();
+  const s = snapshot([node('web', '', { labels: { flow: 'a:b' } })]);
+  const { asked } = await open(page, { snapshot: s, clusters: ['north', 'south'] }, '?journey=a%3Ab&journeyKey=flow&cluster=south&theme=dark');
+  await expect(title(page)).toHaveText('A:b is working.');
+  expect(asked).toContain('api/v1/snapshot?cluster=south');
+  for (const name of ['All journeys', 'Open the map']) await expect(page.getByRole('link', { name })).toHaveAttribute('href', /(?=.*cluster=south)(?=.*theme=dark)(?=.*journeyKey=flow)/);
+  await page.getByRole('link', { name: 'Open the map' }).click();
+  await expect(page.locator('.node')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'This journey in words' })).toHaveAttribute('href', /(?=.*journey=a%3Ab)(?=.*journeyKey=flow)(?=.*cluster=south)/);
+});
+
+test('a journey with hostile names stays text', async ({ page }) => {
+  const evil = '<img src=x onerror="window.owned=1">';
+  const s = snapshot([node(evil, evil, { labels: { team: evil } }), node(`${evil}2`, evil, { health: 'failing', reasons: full })], [edge(evil, `${evil}2`, { state: 'ghost', reason: evil, health: 'failing' }), edge(`${evil}2`, evil, { state: 'stale' })]);
+  for (const journey of [evil, `${evil}!`]) {
+    await page.unrouteAll();
+    const { errors } = await open(page, { snapshot: s }, `?journey=${encodeURIComponent(journey)}`);
+    await expect(title(page)).toContainText('<img src=x');
+    await expect(page.locator('img')).toHaveCount(0);
+    expect(await page.evaluate(() => 'owned' in window)).toBe(false);
+    expect(errors).toEqual([]);
+  }
 });

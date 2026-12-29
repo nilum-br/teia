@@ -4142,7 +4142,7 @@ button.label:hover { border-color: var(--accent); }
       index = indexSnapshot(state.snap);
       state.jkey = journeyKeyOf(state.snap, state.journeyKey);
       state.scope = scopeOf(state.snap, { ...state.filters, journeyKey: state.jkey });
-      renderRings(); renderGroupBy(); renderScope(); renderButtons();
+      renderRings(); renderGroupBy(); renderScope(); renderButtons(); renderAnswerLink();
       renderMap(); renderSteps(); renderSources(); renderDetails(); renderLive();
       if (active && !active.isConnected) {
         const target = portId ? portEls.get(portId)?.g || $('#filterBtn') : focusId ? $('#' + focusId) : null;
@@ -4255,7 +4255,11 @@ button.label:hover { border-color: var(--accent); }
     function renderAnswerLink() {
       if (!page || !opts.answer) return;
       const url = new URL(opts.answer, location.href);
-      for (const [k, v] of [['cluster', state.cluster], ['theme', host.dataset.theme], ['journeyKey', state.journeyKey]]) if (v) url.searchParams.set(k, v);
+      // With one journey on the map, that journey's own page.
+      const j = state.filters.journeys.length === 1 ? parseJourney(state.filters.journeys[0], state.jkey) : null;
+      const key = j && !j.entry && j.key !== state.jkey ? j.key : state.journeyKey;
+      for (const [k, v] of [['cluster', state.cluster], ['theme', host.dataset.theme], ['journeyKey', key], [j?.entry ? 'from' : 'journey', j?.entry || j?.value]]) if (v) url.searchParams.set(k, v);
+      $('#answerLink').textContent = j ? 'This journey in words' : 'Journeys in words';
       $('#answerLink').href = url.href;
       $('#answerLink').hidden = false;
     }

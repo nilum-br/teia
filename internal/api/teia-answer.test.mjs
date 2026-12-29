@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { core } = require('./ui/teia-ui.js');
-const { answer, asText, borrowed, felt, plain, purpose, read, sentence, sight, STATE_WORD } = require('./ui/teia-answer.js');
+const { answer, asText, borrowed, calledBy, callSays, calm, felt, plain, purpose, reach, read, sentence, sight, STATE_WORD, stepsOf, verdict, wayIn } = require('./ui/teia-answer.js');
 
 const node = (id, extra = {}) => ({ id, kind: 'service', visibility: 'full', health: 'healthy', sources: [], ...extra, labels: { journey: 'checkout', team: 'shop', ...extra.labels } });
 const edge = (from, to, extra = {}) => ({ from, to, state: 'ok', declared: true, observed: true, health: 'healthy', requestRate: 5, errorRate: 0, signals: [], sources: [], ...extra });
@@ -120,6 +120,118 @@ describe('answer page: the words', () => {
     const nodes = [node('report', { labels: { team: 'finance', journey: '' } }), node('db', { kind: 'database', health: 'failing', reasons: errors(.2), labels: { team: 'shop' } })];
     const teams = reading(nodes, [edge('report', 'db')], { label: 'team' }).journeys;
     assert.deepEqual(teams.map(t => [t.name, borrowed(t)]), [['finance', true], ['shop', false]]);
+  });
+});
+
+const third = (id, extra) => node(id, { kind: 'external', visibility: 'partial', labels: { journey: '' }, ...extra });
+describe('journey page', () => {
+  const shop = (extra = {}) => reading(
+    [node('web'), node('orders'), node('payments', { health: 'failing', reasons: errors(.2) }), node('orders-db', { kind: 'database', ...unseen }), node('mail', { visibility: 'none', health: 'unknown' }), third('card')],
+    [edge('web', 'orders'), edge('orders', 'payments', { health: 'failing', reason: 'charge the card', reasons: errors(.2), errorRate: .2 }), edge('orders', 'orders-db', { declared: false, state: 'ghost' }), edge('orders', 'mail', { state: 'stale', observed: false }), edge('payments', 'card')], {}, extra);
+  const part = (j, id) => j.parts.find(p => p.id === id);
+
+  it('has a first line for every state', () => {
+    const first = (...parts) => verdict(reading(...parts).journeys[0]).first;
+    assert.equal(verdict(shop().journeys[0]).first, 'Checkout is failing.');
+    assert.equal(first([node('web', { health: 'degraded', reasons: [{ ...errors(.02)[0], health: 'degraded' }] })]), 'Checkout is degraded.');
+    assert.equal(first([node('web', unseen)]), 'Checkout: teia cannot tell.');
+    assert.equal(first([node('web'), node('db', unseen)], [edge('web', 'db')]), 'Checkout shows no problem in sight.');
+    assert.equal(first([node('web')]), 'Checkout is working.');
+  });
+
+  it('counts how far teia sees so that the numbers add up to what is drawn', () => {
+    const r = shop(), [j] = r.journeys;
+    assert.equal(reach(j, r), 'This journey has 6 parts: teia sees 3 first-hand, cannot see inside 1 (orders-db), knows 1 only because a file declares it (mail) and sees 1 third party only from the outside (card).');
+    assert.equal(reach(reading([node('web')]).journeys[0]), 'teia sees its one part, web, first-hand.');
+    assert.equal(reach(reading([node('web'), node('api')]).journeys[0]), 'This journey has 2 parts: teia sees them all first-hand.');
+    assert.match(reach(j, shop({ sources: [{ name: 'tempo', type: 'tempo', state: 'error' }] })), /tempo did not answer, so what it shows is missing/);
+  });
+
+  it('names the caller of every part, not only its step', () => {
+    const [j] = shop().journeys;
+    assert.equal(calledBy(j, part(j, 'web')), 'The journey starts here.');
+    assert.equal(calledBy(j, part(j, 'card')), 'Called by payments.');
+    assert.equal(calledBy(j, part(j, 'mail')), 'Declared as called by orders, not seen.');
+    const [k] = reading([node('app', named('other')), node('web'), node('api')], [edge('app', 'web'), edge('web', 'api'), edge('api', 'web')]).journeys.filter(o => o.name === 'checkout');
+    assert.equal(calledBy(k, part(k, 'web')), 'The journey starts here, called by app. Also called by api.');
+    const [ring] = reading([node('a'), node('b')], [edge('a', 'b'), edge('b', 'a')]).journeys;
+    assert.deepEqual(ring.parts.map(p => calledBy(ring, p)), ['Called by b.', 'Called by a.']);
+  });
+
+  it('shortens a long step, but never hides the way to the trouble', () => {
+    const many = Array.from({ length: 60 }, (_, i) => node(`a${String(i).padStart(2, '0')}`));
+    const nodes = [node('web'), ...many, node('z-api'), node('z-db', { kind: 'database', health: 'failing', reasons: errors(.3) })];
+    const [j] = reading(nodes, [...many.map(n => edge('web', n.id)), edge('web', 'z-api'), edge('z-api', 'z-db')]).journeys;
+    const [, second, third] = stepsOf(j);
+    assert.equal(second.parts.length, 8);
+    assert.ok(second.parts.some(p => p.id === 'z-api'));
+    assert.deepEqual([second.hidden, second.trouble, third.parts[0].id], [53, 0, 'z-db']);
+    assert.equal(stepsOf(j, true).reduce((n, s) => n + s.parts.length, 0), j.parts.length);
+  });
+
+  it('does not say a call works when nobody measured it', () => {
+    const says = extra => callSays({ measured: 1, silent: false, ...extra });
+    assert.equal(says({ errorRate: 0 }), 'No failed calls.');
+    assert.equal(says({}), 'Failures are not measured.');
+    assert.equal(says({ errorRate: 0, measured: .3 }), 'No failed call among those measured.');
+    assert.equal(says({ silent: true, errorRate: 0 }), 'Declared, not seen.');
+    const [j] = reading([node('web'), node('db', { kind: 'database', health: 'failing', reasons: errors(.3) })], [edge('web', 'db', { requestRate: 0 })]).journeys;
+    assert.equal(callSays(j.trail[0]), 'Failures are not measured.');
+  });
+
+  it('says trouble without a reason is trouble, not health', () => {
+    const [j] = reading([node('web', { health: 'failing' }), node('api')], [edge('web', 'api')]).journeys;
+    assert.equal(j.cause, undefined);
+    assert.equal(sentence(j), 'web is failing, and teia was not told why.');
+    assert.equal(calm(j), sentence(j));
+    const [e] = reading([node('web'), node('api')], [edge('web', 'api', { health: 'degraded' })]).journeys;
+    assert.equal(sentence(e), 'web → api is degraded, and teia was not told why.');
+  });
+
+  it('does not vouch for third parties alone', () => {
+    const [j] = reading([third('card', { labels: { journey: 'checkout' } })]).journeys;
+    assert.equal(j.state, 'partly');
+    assert.match(sentence(j), /only third parties/);
+  });
+
+  it('counts declared calls it cannot check apart from calls that are missing', () => {
+    const [j] = reading([node('web', unseen), node('api')], [edge('web', 'api', { state: 'stale', observed: false })]).journeys;
+    assert.deepEqual([j.silent.length, j.unchecked], [0, 1]);
+  });
+
+  it('opens what one part reaches, and nothing for a part that is not there', () => {
+    const snap = snapshot([node('web', named('')), node('api', named(''))], [edge('web', 'api')]);
+    assert.equal(verdict(wayIn(core, snap, [], 'WEB')).first, 'What comes in through web is working.');
+    assert.equal(wayIn(core, snap, [], 'gone'), undefined);
+  });
+
+  // The map's color, the list and the journey's page speak about the same
+  // journey, over shapes nobody thought of. The seed is fixed.
+  it('never contradicts the map or the answer page', () => {
+    let seed = 7;
+    const roll = n => (seed = (seed * 48271) % 2147483647) % n, pick = (...of) => of[roll(of.length)];
+    const seen = new Set();
+    for (let round = 0; round < 1500; round++) {
+      const nodes = Array.from({ length: 1 + roll(6) }, (_, i) => {
+        const visibility = pick('full', 'full', 'full', 'partial', 'none'), health = pick('healthy', 'healthy', 'healthy', 'healthy', 'unknown', 'degraded', 'failing');
+        return node(`n${i}`, { kind: pick('service', 'service', 'service', 'database', 'external'), visibility, health, errorsUnknown: !roll(8) || undefined,
+          reasons: roll(3) && ['degraded', 'failing'].includes(health) ? [{ ...errors(.2)[0], health }] : [], labels: { journey: pick('checkout', 'checkout', 'browse', '') } });
+      });
+      const edges = nodes.flatMap(a => nodes.filter(b => a !== b && !roll(3)).map(b => edge(a.id, b.id, { state: pick('ok', 'ok', 'ghost', 'stale'), health: pick('healthy', 'healthy', 'healthy', 'unknown', 'degraded') })));
+      const snap = snapshot(nodes, edges), r = read(core, snap);
+      for (const j of r.journeys) {
+        const why = core.journeyWhy(snap, core.journeyOf(snap, j.name)), where = JSON.stringify({ nodes, edges });
+        const map = { failing: 'failing', degraded: 'degraded', unknown: 'unknown', partly: 'healthy', working: 'healthy' }[j.state];
+        assert.equal(map, why.health, where);
+        if (j.state === 'working') assert.deepEqual(why.unseen, [], where);
+        assert.ok(verdict(j).first.toLowerCase().includes({ unknown: 'cannot tell', partly: 'no problem in sight' }[j.state] ?? j.state), where);
+        if (!['working', 'partly'].includes(j.state)) assert.doesNotMatch(`${sentence(j)} ${calm(j)}`, /healthy|nothing wrong/i, where);
+        assert.equal(stepsOf(j, true).flatMap(s => s.parts).length, j.parts.length, where);
+        assert.doesNotMatch([...Object.values(verdict(j)), reach(j, r), calm(j), ...j.parts.map(p => calledBy(j, p))].join(' '), /undefined|NaN|\(\)|\bcause\b/, where);
+        seen.add(j.state);
+      }
+    }
+    assert.deepEqual([...seen].sort(), ['degraded', 'failing', 'partly', 'unknown', 'working']);
   });
 });
 

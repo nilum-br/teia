@@ -1,4 +1,5 @@
-/* teia's answer page: which journeys work, in words (answer.html).
+/* teia's answer page: which journeys work, in words (answer.html), and one
+ * journey opened (answer.html?journey=checkout).
  *
  * Two layers, as in teia-ui.js: pure functions that read a snapshot into
  * sentences, tested under node and used by the design gallery, and mount(),
@@ -44,7 +45,8 @@
     for (let e = back.get(target); e; e = back.get(e.from)) steps.unshift(stepOf(e));
     return steps;
   }
-  const stepOf = e => ({ from: e.from, to: e.to, purpose: e.reason, errorRate: e.errorsUnknown ? undefined : e.errorRate, health: e.health });
+  const stepOf = e => ({ from: e.from, to: e.to, purpose: e.reason, health: e.health, silent: e.state === 'stale',
+    errorRate: e.errorsUnknown || !e.requestRate ? undefined : e.errorRate ?? 0, measured: e.errorCoverage ?? 1 });
 
   // spec is an object, so a name with a colon or an equals sign in it is never
   // read as a search ("team=shop").
@@ -59,8 +61,10 @@
     // Services that only call each other have no first one: every one counts.
     const entries = ways.length ? ways : services;
     const depth = depths(entries.map(n => n.id), links), last = Math.max(0, ...depth.values()) + 1;
+    const outside = new Map();
+    for (const e of snap.edges) if (roles.has(e.to) && !roles.has(e.from) && e.state !== 'stale') outside.set(e.to, [...outside.get(e.to) ?? [], e.from]);
     const parts = nodes.map((n) => ({
-      id: n.id, kind: n.kind, team: teamOf(n), depth: depth.get(n.id) ?? last, sight: sightOf(n), health: n.health, reason: n.reasons?.[0],
+      id: n.id, start: ways.includes(n), from: outside.get(n.id) ?? [], kind: n.kind, team: teamOf(n), depth: depth.get(n.id) ?? last, sight: sightOf(n), health: n.health, reason: n.reasons?.[0],
     })).sort((a, b) => a.depth - b.depth || RANK[b.health] - RANK[a.health] || Number(isStore(byId.get(a.id))) - Number(isStore(byId.get(b.id))) || (a.id < b.id ? -1 : 1));
 
     const worst = Math.max(0, ...nodes.map(n => RANK[n.health]), ...links.map(e => RANK[e.health]));
@@ -68,8 +72,8 @@
     const known = n => n.visibility === 'full' && n.health === 'healthy' && !n.errorsUnknown;
     const unmeasured = parts.filter(p => p.sight === 'seen' && !known(byId.get(p.id)));
     const state = worst === 3 ? 'failing' : worst === 2 ? 'degraded'
-      : !(entries.length ? entries.every(known) : nodes.length && nodes.every(n => n.health === 'healthy')) ? 'unknown'
-      : blind.length || unmeasured.length || scope.truncated ? 'partly' : 'working';
+      : !(entries.length ? entries.every(known) : worst === 1) ? 'unknown'
+      : blind.length || unmeasured.length || scope.truncated || parts.every(p => p.sight === 'outside') ? 'partly' : 'working';
 
     // Nobody on the map calls the first service, so its own failures are the ones felt outside.
     const own = entries.filter(n => !called.has(n.id) && n.errorRate && !n.errorsUnknown && n.trafficDirection !== 'outgoing');
@@ -94,6 +98,8 @@
       teams: [...new Set(parts.filter(p => p.sight !== 'outside' && roles.get(p.id) === 'member').map(p => p.team).filter(t => t !== undefined))],
       undeclared: links.filter(e => e.state === 'ghost'),
       silent: links.filter(e => e.state === 'stale' && byId.get(e.from)?.visibility === 'full'),
+      unchecked: links.filter(e => e.state === 'stale' && byId.get(e.from)?.visibility !== 'full').length,
+      compared: snap.edges.some(e => e.declared),
     };
   }
 
@@ -114,10 +120,16 @@
     return reading;
   }
 
+  /** What one part reaches, read as a journey; undefined when the map has no such part. */
+  function wayIn(core, snap, changes, id) {
+    const node = snap.nodes.find(n => n.id.toLowerCase() === id.toLowerCase());
+    return node && { ...readJourney(core, snap, changes, node.id, 'journey', { text: `from:${node.id}`, entry: node.id }), way: true };
+  }
+
   /** Every service nobody calls, with what it reaches: the only journeys teia can guess at. */
   function waysIn(core, snap, changes) {
     const called = new Set(snap.edges.map(e => e.to)), calls = new Set(snap.edges.map(e => e.from));
-    return snap.nodes.filter(n => n.kind === 'service' && !called.has(n.id) && calls.has(n.id)).map(n => ({ ...readJourney(core, snap, changes, n.id, 'journey', { text: `from:${n.id}`, entry: n.id }), name: n.id }));
+    return snap.nodes.filter(n => n.kind === 'service' && !called.has(n.id) && calls.has(n.id)).map(n => wayIn(core, snap, changes, n.id));
   }
 
   /** Labels that put at least two services together, which could name journeys until there is a better one. */
@@ -172,15 +184,25 @@
   /** A team whose own parts are fine can still depend on trouble. That is not the team failing. */
   const borrowed = j => !!j.cause && j.cause.team !== j.name && !j.parts.some(p => p.team === j.name && (p.health === 'failing' || p.health === 'degraded'));
 
-  function sentence(j) {
+  const isBad = health => health === 'failing' || health === 'degraded';
+  /** Trouble a source reports without saying which rule was crossed. */
+  function unexplained(j) {
+    const parts = j.parts.filter(p => p.health === j.state).map(p => p.id);
+    const where = parts.length ? parts : j.links.filter(e => e.health === j.state).map(e => `${e.from} → ${e.to}`);
+    return `${list(where)} ${where.length === 1 ? 'is' : 'are'} ${j.state}, and teia was not told why.`;
+  }
+
+  function sentence(j, { blind = true } = {}) {
     if (j.cause) return `${j.cause.part}: ${plain(j.cause.reason)}.`;
     const third = j.parts.length > j.inside;
-    if (j.state === 'unknown') return j.blind.length === j.inside ? `teia ${j.inside === 1 ? `does not see ${third ? j.blind[0].id : 'its only part'}` : `sees none of its ${j.inside} parts`} first-hand, so nobody can say whether it works.`
+    if (isBad(j.state)) return unexplained(j);
+    if (!j.inside) return 'It has only third parties, which teia sees from the outside.';
+    if (j.state === 'unknown') return j.blind.length === j.inside ? `teia ${j.inside === 1 ? `does not see ${third ? j.blind[0].id : 'its only part'}` : `sees none of its ${j.inside} ${third ? 'own ' : ''}parts`} first-hand, so nobody can say whether it works.`
       : 'teia cannot measure how it is entered, so nobody can say whether it works.';
     if (j.state === 'partly') {
-      const seen = j.inside - j.blind.length - j.unmeasured.length;
-      return [`Nothing wrong in the parts teia can judge, ${seen} of ${j.inside}.`,
-        j.blind.length ? `It cannot see inside ${list(j.blind.map(p => p.id))}.` : '',
+      const judged = j.inside - j.blind.length - j.unmeasured.length;
+      return [`Nothing wrong in the parts teia can judge, ${judged} of ${j.inside}${third ? ', third parties aside' : ''}.`,
+        j.blind.length && blind ? `It cannot see inside ${list(j.blind.map(p => p.id))}.` : '',
         j.unmeasured.length ? `It does not measure whether ${list(j.unmeasured.map(p => p.id))} ${j.unmeasured.length === 1 ? 'works' : 'work'}.` : '',
         j.cut ? 'The journey goes on past the parts teia followed.' : ''].filter(Boolean).join(' ');
     }
@@ -222,14 +244,15 @@
 
   const sources = names => `The ${names.length === 1 ? 'source' : 'sources'} ${list(names)}`;
 
+  const sourceNote = r => (r.sourcesDown.length ? ` ${sources(r.sourcesDown)} did not answer, so what ${r.sourcesDown.length === 1 ? 'it shows' : 'they show'} is missing.` : '')
+    + (r.sourcesPart.length ? ` ${sources(r.sourcesPart)} answered only in part.` : '');
+
   /** How far teia sees. It is said on every arrival, good news or bad. */
   function sight(r) {
     if (!r.parts) return r.sourcesDown.length ? `${sources(r.sourcesDown)} did not answer.` : 'Nothing to see from here yet.';
     const seen = r.inside - r.blind.length;
-    const down = r.sourcesDown.length ? ` ${sources(r.sourcesDown)} did not answer, so what ${r.sourcesDown.length === 1 ? 'it shows' : 'they show'} is missing.` : '';
-    const part = r.sourcesPart.length ? ` ${sources(r.sourcesPart)} answered only in part.` : '';
     const outside = r.outside ? ` ${r.outside === 1 ? 'One third party is' : `${say(r.outside)} third parties are`} seen only from the outside.` : '';
-    return (r.blind.length ? `teia sees ${seen} of ${r.inside} parts first-hand. It cannot see inside ${list(r.blind.map(n => n.id))}.` : `teia sees all ${r.inside} parts first-hand.`) + outside + down + part;
+    return (r.blind.length ? `teia sees ${seen} of ${r.inside} parts first-hand. It cannot see inside ${list(r.blind.map(n => n.id))}.` : `teia sees all ${r.inside} parts first-hand.`) + outside + sourceNote(r);
   }
 
   function asksOf(r, snap) {
@@ -289,6 +312,66 @@
       ...r.journeys.filter(j => j.cause || j.state === 'unknown').map(j => `- ${capital(j.name)}: ${STATE_WORD[j.state].toLowerCase()}. ${felt(j) ?? ''} ${sentence(j)} ${j.cause ? `Team: ${j.cause.team ?? 'not known to teia'}.` : ''}`.replace(/ +/g, ' ').trim()),
       '', `From teia, ${when}. teia does not measure customers or revenue.`].join('\n');
   }
+
+  // ---- one journey
+
+  const title = j => j.way ? `What comes in through ${j.name}` : capital(j.name);
+
+  /** The first line about one journey, and the one after it. */
+  function verdict(j) {
+    const said = { failing: ' is failing.', degraded: ' is degraded.', unknown: ': teia cannot tell.', partly: ' shows no problem in sight.', working: ' is working.' }[j.state];
+    return { first: title(j) + said, rest: [felt(j), sentence(j, { blind: false }), purpose(j)].filter(Boolean).join(' ') };
+  }
+
+  /** How far teia sees in one journey. The numbers add up to the parts that are drawn. */
+  function reach(j, r) {
+    const ids = sight => j.parts.filter(p => p.sight === sight).map(p => p.id), names = ids => `(${list(ids)})`;
+    const seen = ids('seen'), blind = ids('blind'), declared = ids('declared'), outside = ids('outside'), [only] = j.parts;
+    let said;
+    if (j.parts.length === 1) {
+      said = { seen: `teia sees its one part, ${only.id}, first-hand.`, blind: `teia cannot see inside its one part, ${only.id}.`,
+        declared: `Its one part, ${only.id}, is only declared: teia has not seen it.`, outside: `Its one part, ${only.id}, is a third party, seen only from the outside.` }[only.sight];
+    } else {
+      const bits = [seen.length === j.parts.length ? 'sees them all first-hand' : `sees ${seen.length || 'none'} first-hand`,
+        blind.length && `cannot see inside ${blind.length} ${names(blind)}`,
+        declared.length && `knows ${declared.length} only because a file declares ${declared.length === 1 ? 'it' : 'them'} ${names(declared)}`,
+        outside.length && `sees ${outside.length === 1 ? '1 third party' : `${outside.length} third parties`} only from the outside ${names(outside)}`].filter(Boolean);
+      said = `This journey has ${j.parts.length} parts: teia ${bits.length < 2 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits.at(-1)}`}.`;
+    }
+    return said + (j.cut && j.state !== 'partly' ? ' The journey goes on past the parts teia followed.' : '') + (r ? sourceNote(r) : '');
+  }
+
+  /** Who calls a part. A step says how far in it is, never by whom, so this does. */
+  function calledBy(j, part) {
+    const into = j.links.filter(e => e.to === part.id && e.from !== part.id), seen = into.filter(e => e.state !== 'stale').map(e => e.from);
+    if (part.start) return `The journey starts here${part.from.length ? `, called by ${list(part.from)}` : ''}.${seen.length ? ` Also called by ${list(seen)}.` : ''}`;
+    if (seen.length) return `Called by ${list(seen)}.`;
+    return into.length ? `Declared as called by ${list(into.map(e => e.from))}, not seen.` : part.from.length ? `Called by ${list(part.from)}, outside this journey.` : 'No call to it seen.';
+  }
+
+  const IN_STEP = 8;
+  /** The parts step by step. A long step shows its first parts, and always those on the way to the trouble. */
+  function stepsOf(j, all = false) {
+    const trail = new Set([j.cause?.part, ...j.trail.flatMap(s => [s.from, s.to])]);
+    return [...new Set(j.parts.map(p => p.depth))].sort((a, b) => a - b).map(depth => {
+      const parts = j.parts.filter(p => p.depth === depth), rest = parts.filter(p => !trail.has(p.id));
+      const keep = new Set(all ? rest : rest.slice(0, Math.max(0, IN_STEP - (parts.length - rest.length))));
+      const shown = parts.filter(p => trail.has(p.id) || keep.has(p)), hidden = parts.filter(p => !shown.includes(p));
+      return { depth, parts: shown, hidden: hidden.length, trouble: hidden.filter(p => isBad(p.health)).length };
+    });
+  }
+
+  /** What teia found along one call of the trail. */
+  function callSays(s) {
+    if (s.silent) return 'Declared, not seen.';
+    if (s.errorRate === undefined) return 'Failures are not measured.';
+    if (!s.errorRate) return s.measured < .995 ? 'No failed call among those measured.' : 'No failed calls.';
+    return `${capital(percent(s.errorRate))} of ${s.measured < .995 ? 'the measured ' : ''}calls fail.`;
+  }
+
+  /** What to say about trouble when no trail leads to one. */
+  const calm = j => ({ working: 'No part is past its health rule.', partly: 'No part teia can judge is past its health rule.' })[j.state]
+    ?? (j.state === 'unknown' ? 'None seen, but teia sees too little of this journey to rule it out.' : unexplained(j));
 
   // ============================================================== view
 
@@ -360,6 +443,37 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
 .glyph.solid { fill: currentColor; }
 .defs { position: absolute; width: 0; height: 0; }
 
+.crumbs { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.crumbs a { color: var(--ink-2); flex: none; text-underline-offset: 3px; }
+.crumbs a:hover { color: var(--ink); }
+.crumbs b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+.bar .main { height: auto; min-height: 30px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.walk { position: relative; padding: 8px 0 4px; }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.steps { position: relative; display: flex; align-items: center; gap: 56px; }
+.steps > li { flex: 0 1 270px; min-width: 0; }
+.steps li li { position: relative; }
+.knot { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 6px 4px 0; color: inherit; text-decoration: none; border-radius: 6px; }
+.knot:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.knot svg { flex: none; }
+.knot > span { min-width: 0; overflow-wrap: anywhere; }
+.knot b { display: block; font-size: 14px; font-weight: 600; }
+.knot small { display: block; font-size: 12px; color: var(--muted); }
+.knot .failing { color: var(--err-text); } .knot .degraded { color: var(--warn-text); }
+.step-n { display: none; }
+/* No room for columns: the steps run down, and only the words say who calls whom. */
+.stacked .steps { display: grid; gap: 14px; }
+.stacked .step-n { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 8px; }
+.stacked .wires { display: none; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; margin-top: 36px; overflow-wrap: anywhere; }
+.trail { display: grid; gap: 10px; }
+.trail b { display: block; font-weight: 600; }
+.trail span { color: var(--ink-2); } .trail .failing span { color: var(--err-text); } .trail .degraded span { color: var(--warn-text); }
+.others { display: grid; gap: 8px; }
+.others li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.answer main a { text-underline-offset: 3px; }
+.three a, .others a, .others + p a { color: var(--accent); }
+
 .legend-row { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 14px !important; font-size: 12px; color: var(--muted); }
 .legend-row li { display: flex; align-items: center; gap: 6px; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; margin-top: 36px; }
@@ -377,6 +491,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
 @container teia (max-width: 900px) {
   .rows > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .words { grid-column: 1 / -1; }
+  .three { grid-template-columns: minmax(0, 1fr); }
 }
 @container teia (max-width: 640px) {
   .answer.page header { padding: 12px 16px 20px; }
@@ -392,12 +507,13 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
   .two { grid-template-columns: minmax(0, 1fr); }
   .answer .btn, .find input { height: 40px; }
   .small > li { min-height: 40px; }
+  .crumbs { flex: 1 1 60%; }
+  .bar .main { min-height: 40px; }
 }`;
 
   const FEW = 8, MARKS = 40;
   const SIZES = { row: { w: 20, h: 34, gap: 5, thread: 30, tall: 44, pad: 2, label: 20 }, small: { w: 6, h: 12, gap: 2, thread: 8, tall: 16, pad: 2, label: 0 } };
   const SIGHT = { seen: 'seen first-hand', blind: 'out of sight', declared: 'only declared', outside: 'a third party' };
-  const isBad = health => health === 'failing' || health === 'degraded';
   const describe = p => `${p.id}, ${isBad(p.health) ? `${p.health}, ` : ''}${SIGHT[p.sight]}`;
 
   // Everything a snapshot names goes in through text nodes and setAttribute:
@@ -497,13 +613,15 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
     const api = core.safeApiBase(opts.api, location.href), aborter = new AbortController();
     const params = new URLSearchParams(location.search);
     const state = { snap: null, changes: [], earlier: { state: 'loading' }, connected: false, error: '', asked: false, find: '', allAsks: false,
+      journey: (params.get('journey') || '').trim(), from: (params.get('from') || '').trim(), all: false, seenAt: '',
       key: (params.get('journeyKey') || '').trim(), by: (params.get('by') || '').trim(), cluster: (params.get('cluster') || '').trim(), clusters: [] };
     // Coming back from a team's map: teams are a way to group, not journeys.
     if (['team', 'namespace'].includes(state.key)) { state.by ||= state.key; state.key = ''; }
     if (['light', 'dark'].includes(params.get('theme'))) host.dataset.theme = params.get('theme');
 
     const box = () => el('div');
-    const at = { head: box(), first: box(), top: box(), rows: box(), asks: box(), since: box() };
+    const opened = state.journey || state.from; // one journey, or the list of all
+    const at = { head: box(), first: box(), top: box(), rows: box(), asks: box(), since: box(), crumbs: el('nav', { 'aria-label': 'Breadcrumb', class: 'crumbs' }), steps: box(), facts: box() };
     const status = el('span', { class: 'status' }), heard = el('span', { class: 'only-heard', role: 'status' });
     const whole = el('a', { class: 'btn' }, 'Whole map');
     const copyBtn = el('button', { type: 'button', class: 'btn', onclick: copy }, 'Copy as text'), byHand = el('div', { class: 'by-hand', hidden: true });
@@ -513,15 +631,16 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
     const logo = el('span', { class: 'logo' });
     logo.innerHTML = page.logo; // teia's own drawing, not data
     const hatch = sv('pattern', { id: 'teia-hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, sv('path', { class: 'hatch', d: 'M3.5 0V7' }));
-    const legend = [['a part teia sees first-hand', ''], ['a part it cannot see inside', 'blind'], ['a part only declared', 'vis-none']]
+    const legendItems = [['a part teia sees first-hand', ''], ['a part it cannot see inside', 'blind'], ['a part only declared', 'vis-none']]
       .map(([text, how]) => el('li', {}, picture(28, 20, sv('rect', { class: `mark ${how}`.trim(), x: 8.5, y: 1.5, width: 10, height: 17, rx: 2 })), text));
-    const body = el('main', { hidden: true }, at.first,
-      el('section', {}, at.top, search, at.rows,
-        el('ul', { class: 'legend-row' }, legend, el('li', {}, picture(28, 20, sv('path', { class: 'thread', d: 'M0 10H28' })), 'calls, in the order they are made'))),
+    const legend = el('ul', { class: 'legend-row' }, legendItems, el('li', {}, picture(28, 20, sv('path', { class: 'thread', d: 'M0 10H28' })), 'calls, in the order they are made'));
+    const wires = sv('svg', { class: 'wires', 'aria-hidden': 'true' }), walk = el('div', { class: 'walk' }, wires, at.steps);
+    const body = opened ? el('main', { hidden: true }, el('section', {}, at.top, walk, legend), at.facts) : el('main', { hidden: true }, at.first,
+      el('section', {}, at.top, search, at.rows, legend),
       el('div', { class: 'two' }, el('section', {}, el('h2', {}, 'To decide or ask for'), at.asks),
         el('section', {}, at.since, el('p', { class: 'quiet no-data' }, 'Not here, because teia has no data for it: customers affected, revenue, service targets and deploys.'))));
     const app = el('div', { class: 'teia page answer' }, sv('svg', { class: 'defs', 'aria-hidden': 'true' }, sv('defs', {}, hatch)),
-      el('header', {}, el('div', { class: 'bar' }, logo, el('b', {}, 'All journeys'), cluster, el('span', { class: 'spacer' }), status, copyBtn, whole, byHand), at.head), body, heard);
+      el('header', {}, el('div', { class: 'bar' }, logo, opened ? at.crumbs : el('b', {}, 'All journeys'), cluster, el('span', { class: 'spacer' }), status, opened ? null : copyBtn, whole, byHand), at.head), body, heard);
     const style = el('style', {}, page.style + CSS);
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.replaceChildren(style, app);
@@ -536,9 +655,17 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       for (const [k, v] of Object.entries(all)) if (v) url.searchParams.set(k, v);
       return url.href;
     }
-    /** Where a journey opens: today, the map filtered to it, at the part in trouble. */
-    function journeyURL(j, key) {
-      const select = j.parts.some(p => p.id === j.cause?.part) ? j.cause.part : '';
+    /** This page, for one journey or without one for all of them. */
+    function pageURL(extra = {}) {
+      const url = new URL(location.pathname, location.href);
+      const all = { cluster: state.cluster, theme: host.dataset.theme, journeyKey: state.key, by: state.by, ...extra };
+      for (const [k, v] of Object.entries(all)) if (v) url.searchParams.set(k, v);
+      return url.href;
+    }
+    const inside = j => j.parts.some(p => p.id === j.cause?.part) ? j.cause.part : '';
+    /** Today's map, filtered to a journey, with a part or a call selected. */
+    function journeyMap(j, key, select = inside(j)) {
+      if (j.way) return mapURL({ journey: `from:${j.name}`, select });
       // The map reads "a:b" as a label and its value, so such a name says its label too.
       const name = /[:=]/.test(j.name) ? `${key}=${j.name}` : j.name;
       return mapURL({ journey: name, journeyKey: key === core.journeyKeyOf(state.snap) ? state.key : key, select });
@@ -560,12 +687,12 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       if (focus) [...target.querySelectorAll('[data-k]')].find(e => e.dataset.k === focus)?.focus({ preventScroll: true });
     }
 
-    function row(j, key, now, { way = false, team = false } = {}) {
+    function row(j, key, now, { team = false } = {}) {
       const other = team && borrowed(j), alarm = other ? '' : felt(j), more = j.parts.length - shownParts(j).length;
-      const href = way ? mapURL({ journey: `from:${j.name}`, select: j.parts.some(p => p.id === j.cause?.part) ? j.cause.part : '' }) : journeyURL(j, key);
+      const href = pageURL(j.way ? { from: j.name } : { journey: j.name });
       const by = team && !j.cause ? '' : who(j, now);
       return el('li', {},
-        el('div', { class: 'name' }, el('b', {}, el('a', { class: 'open', href, 'data-k': `open ${j.name}` }, way ? `Through ${j.name}` : capital(j.name))),
+        el('div', { class: 'name' }, el('b', {}, el('a', { class: 'open', href, 'data-k': `open ${j.name}` }, j.way ? `Through ${j.name}` : capital(j.name))),
           other ? el('span', { class: 'verdict' }, 'Depends on trouble') : stateWord(j.state)),
         el('div', {}, strand(j), more ? el('span', { class: 'quiet' }, `and ${more} more parts`) : null),
         el('div', { class: 'words' },
@@ -573,8 +700,8 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
           el('span', {}, other ? `Its own parts show no problem. It depends on ${j.cause.part}, run by ${j.cause.team ? `team ${j.cause.team}` : 'nobody teia knows'}.` : `${sentence(j)} ${purpose(j)}`.trim()),
           by ? el('span', { class: 'by' }, by) : null));
     }
-    const quiet = (title, journeys, key) => journeys.length ? [el('h3', {}, `${title}: ${journeys.length}`), el('ul', { class: 'small' }, journeys.map(j =>
-      el('li', {}, el('a', { class: 'open', href: journeyURL(j, key), 'data-k': `open ${j.name}` }, capital(j.name), el('span', { class: 'only-heard' }, `. ${STATE_WORD[j.state]}`)), strand(j, 'small'))))] : [];
+    const quiet = (title, journeys) => journeys.length ? [el('h3', {}, `${title}: ${journeys.length}`), el('ul', { class: 'small' }, journeys.map(j =>
+      el('li', {}, el('a', { class: 'open', href: pageURL({ journey: j.name }), 'data-k': `open ${j.name}` }, capital(j.name), el('span', { class: 'only-heard' }, `. ${STATE_WORD[j.state]}`)), strand(j, 'small'))))] : [];
 
     function rows(shown, now) {
       const team = shown.label === 'team';
@@ -585,7 +712,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       if (team) loud.sort((a, b) => Number(borrowed(a)) - Number(borrowed(b)) || 0);
       return [
         loud.length ? el('ul', { class: 'rows' }, loud.map(j => row(j, shown.label, now, { team }))) : null,
-        ...(large ? [...quiet('No problem in sight, with parts out of sight', of('partly'), shown.label), ...quiet('Working, seen end to end', of('working'), shown.label)] : []),
+        ...(large ? [...quiet('No problem in sight, with parts out of sight', of('partly')), ...quiet('Working, seen end to end', of('working'))] : []),
         hits.length ? null : el('p', {}, `No journey, team or part has “${state.find}” in its name.`),
       ];
     }
@@ -610,6 +737,92 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
         note(`${week ? `Two rounds, ${dayTime(reading.since.at)} and now.` : 'Two rounds, then and now: the oldest one stored, up to a week back.'} What came and went in between is not shown.`)];
     }
 
+    // --------------------------------------------------- one journey
+
+    function knot(j, p, key) {
+      const bad = isBad(p.health), size = SIZES.row;
+      const known = bad ? `${capital(p.health)}${p.reason ? `: ${plain(p.reason)}` : ''}.` : p.sight === 'seen' && j.unmeasured.includes(p) ? 'Not measured.' : '';
+      const seen = { seen: '', blind: 'Out of sight.', declared: 'Only declared.', outside: 'Third party.' }[p.sight];
+      return el('li', {}, el('a', { class: 'knot', href: journeyMap(j, key, p.id), 'data-k': `part ${p.id}`, 'data-part': p.id },
+        picture(22, 46, ...stitch(p, 1, 23, size)),
+        el('span', {}, el('b', {}, p.id), known ? el('small', { class: bad ? p.health : '' }, known) : null,
+          el('small', {}, calledBy(j, p)), seen || p.team ? el('small', {}, [seen, p.team && `Team ${p.team}.`].filter(Boolean).join(' ')) : null)));
+    }
+
+    const call = (j, key, e) => el('a', { href: journeyMap(j, key, callOf(e)), 'data-k': `call ${callOf(e)}` }, `${e.from} → ${e.to}`);
+    const some = (items, draw, most = 6) => [...items.slice(0, most).map(draw), items.length > most ? el('li', { class: 'quiet' }, `and ${items.length - most} more`) : null];
+
+    function facts(j, r, key, now) {
+      const mine = j.parts.filter(p => p.sight !== 'outside'), names = [...new Set(mine.map(p => p.team ?? ''))].sort((a, b) => Number(b === j.cause?.team) - Number(a === j.cause?.team) || a.localeCompare(b));
+      const others = j.cause ? r.journeys.filter(o => o.name !== j.name && o.parts.some(p => p.id === j.cause.part)) : [];
+      const drift = [...j.undeclared.map(e => [e, 'happens, and nobody declared it.']), ...j.silent.map(e => [e, 'declared, and not seen while teia was watching.'])];
+      return el('div', { class: 'three' },
+        el('section', {}, el('h2', {}, j.cause ? 'Where the trail ends' : 'Trouble'), j.cause ? [
+          el('ol', { class: 'trail' }, j.trail.map(s => el('li', {}, el('b', {}, `${s.from} → ${s.to}`), el('span', {}, `${s.purpose ? `“${s.purpose}”. ` : ''}${callSays(s)}`))),
+            el('li', { class: j.cause.reason.health }, el('b', {}, j.cause.part), el('span', {}, `${capital(plain(j.cause.reason))}.${inside(j) ? '' : ' It is outside this journey.'}`))),
+          el('p', { class: 'quiet' }, 'It is where teia stops finding a deeper reason. That is not proof that it started there.')] : el('p', {}, calm(j))),
+        el('section', {}, el('h2', {}, 'Who to ask'),
+          el('ul', { class: 'lines' }, names.map(team => el('li', {}, el('b', {}, team ? `Team ${team}` : 'No team named'), `: ${list(mine.filter(p => (p.team ?? '') === team).map(p => p.id), 6)}`))),
+          mine.length ? null : el('p', {}, 'Only third parties: nobody here runs them.'),
+          j.cause ? el('p', {}, j.cause.since ? `${STATE_WORD[j.state]} for ${ago(j.cause.since, now)}.` : 'teia did not see it start.', others.length ? ` ${j.cause.part} also serves ${list(others.map(o => o.name))}.` : '') : null),
+        el('section', {}, el('h2', {}, 'Where files and traffic disagree'),
+          !j.compared ? el('p', {}, 'No flows file has been read, so there is nothing to compare the traffic with.')
+            : drift.length ? el('ul', { class: 'lines' }, some(drift, ([e, says]) => el('li', {}, call(j, key, e), `: ${says}`)))
+            : el('p', {}, j.links.length > j.unchecked ? `Nowhere teia can see in this journey. ${count(j.links.length - j.unchecked, 'call')} compared.` : 'No call in this journey could be compared.'),
+          j.unchecked ? el('p', { class: 'quiet' }, `${count(j.unchecked, 'declared call')} could not be checked: teia does not see inside the caller.`) : null));
+    }
+
+    /** One line per call between two steps, from the part that makes it to the part that gets it. */
+    function drawWires() {
+      const boxes = new Map([...at.steps.querySelectorAll('[data-part]')].map(e => [e.dataset.part, e]));
+      const steps = at.steps.querySelectorAll('.steps > li').length;
+      walk.classList.toggle('stacked', steps * 170 + (steps - 1) * 56 > walk.clientWidth);
+      if (walk.classList.contains('stacked') || !state.shown) return wires.replaceChildren();
+      const j = state.shown, depth = new Map(j.parts.map(p => [p.id, p.depth])), zero = walk.getBoundingClientRect();
+      const forward = j.links.filter(e => depth.get(e.to) === depth.get(e.from) + 1 && boxes.has(e.from) && boxes.has(e.to)).sort((a, b) => RANK[a.health] - RANK[b.health]);
+      wires.replaceChildren(...forward.map(e => {
+        const a = boxes.get(e.from).getBoundingClientRect(), b = boxes.get(e.to).getBoundingClientRect();
+        const x = a.right - zero.left, name = boxes.get(e.from).lastChild.getBoundingClientRect().right - zero.left + 8, y = a.top + a.height / 2 - zero.top, to = b.left - zero.left - 3, end = b.top + b.height / 2 - zero.top, mid = (x + to) / 2;
+        return sv('path', { class: `thread ${isBad(e.health) ? e.health : e.state === 'stale' ? 'stale' : ''}`.trim(), d: `M${Math.min(name, x)} ${y}H${x}C${mid} ${y} ${mid} ${end} ${to} ${end}` });
+      }));
+    }
+
+    function renderJourney(headline) {
+      const key = state.by || label(), now = Date.now(), r = read(core, state.snap, { changes: state.changes, label: key });
+      const j = state.shown = state.from ? wayIn(core, state.snap, state.changes, state.from) : r.journeys.find(o => o.name.toLowerCase() === state.journey.toLowerCase());
+      const name = j ? j.way ? `Through ${j.name}` : capital(j.name) : opened;
+      const cluster = state.snap.cluster || state.cluster;
+      document.title = `${name}${cluster ? ` · ${cluster}` : ''} · teia`;
+      put(at.crumbs, el('a', { href: pageURL(), 'data-k': 'up' }, 'All journeys'), el('span', { 'aria-hidden': 'true' }, '/'), el('b', { 'aria-current': 'page', title: name }, name));
+      const target = j && inside(j);
+      whole.textContent = target ? `Open the map at ${target}` : 'Open the map';
+      whole.href = j ? journeyMap(j, key) : mapURL();
+      walk.hidden = legend.hidden = !j;
+      if (!j) return missing(headline, r);
+      state.seenAt = state.snap.generatedAt;
+      const said = verdict(j);
+      headline(said.first, said.rest, reach(j, r));
+      put(at.top, el('div', { class: 'head' }, el('h2', {}, 'What a call goes through'), stateWord(j.state)));
+      const steps = stepsOf(j, state.all), hidden = steps.reduce((n, s) => n + s.hidden, 0);
+      put(at.steps, el('ol', { class: 'steps' }, steps.map((s, i) => el('li', {}, el('span', { class: 'step-n' }, `Step ${i + 1}`), el('ul', {}, s.parts.map(p => knot(j, p, key))),
+        s.hidden ? el('p', { class: 'quiet' }, `and ${s.hidden} more, ${s.trouble ? `${s.trouble} in trouble` : 'none in trouble'}`) : null))),
+      hidden || state.all ? el('button', { type: 'button', class: 'btn', 'data-k': 'all', 'aria-expanded': String(state.all), onclick: () => { state.all = !state.all; render(); } }, state.all ? 'Show fewer parts' : `Show all ${j.parts.length} parts`) : null);
+      put(at.facts, facts(j, r, key, now));
+      drawWires();
+    }
+
+    /** A name in the address that no part carries now. It is never shown as fine, nor as it last was. */
+    function missing(headline, r) {
+      const down = r.sourcesDown.length ? ' It may only be out of sight, because a source did not answer.' : '';
+      if (state.seenAt) headline(`“${opened}” is no longer on the map.`, `teia last saw it at ${clock(state.seenAt)}.${down} If it comes back, this page shows it by itself.`, sight(r));
+      else headline(state.from ? `teia finds no part called “${opened}”.` : `teia finds no journey called “${opened}”.`,
+        (state.from ? 'It may have been renamed, or be gone.' : `No part on the map carries the label ${r.label}: ${opened}. It may have been renamed, or its parts may be gone.`) + down, sight(r));
+      put(at.top, el('h2', {}, r.declared ? 'Journeys teia sees now' : 'Nobody has named a journey yet'));
+      put(at.steps);
+      put(at.facts, el('ul', { class: 'others' }, some(r.journeys, o => el('li', {}, el('a', { href: pageURL({ journey: o.name }), 'data-k': `open ${o.name}` }, capital(o.name)), stateWord(o.state)), 12)),
+        el('p', {}, el('a', { href: pageURL(), 'data-k': 'all journeys' }, 'See all journeys')));
+    }
+
     let held = false, waiting = false, lastHeadline = '';
     function render() {
       if (held) { waiting = true; return; } // a row must not change between press and release
@@ -619,12 +832,13 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
         if (lastHeadline && lastHeadline !== first) heard.textContent = first;
         lastHeadline = first;
       };
-      whole.href = mapURL();
+      if (!opened) whole.href = mapURL(); else if (!state.snap) whole.hidden = true;
       copyBtn.disabled = body.hidden = !state.snap;
       if (!state.snap) {
-        if (state.error) headline('teia did not answer.', state.error); else headline(state.asked ? 'teia is still reading its sources.' : 'Reading your journeys…', state.asked ? 'This page fills in by itself after the first round.' : '');
+        if (state.error) headline('teia did not answer.', state.error); else headline(state.asked ? 'teia is still reading its sources.' : opened ? `Reading “${opened}”…` : 'Reading your journeys…', state.asked ? 'This page fills in by itself after the first round.' : '');
         return renderStatus();
       }
+      if (opened) { whole.hidden = false; renderJourney(headline); return renderStatus(); }
       const now = Date.now(), before = state.earlier.snap, key = label();
       const reading = state.reading = read(core, state.snap, { changes: state.changes, before, label: key });
       const by = state.by && state.by !== key ? read(core, state.snap, { changes: state.changes, label: state.by }) : null;
@@ -639,7 +853,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       !reading.declared && reading.labels.length ? el('p', { class: 'quiet' }, 'A label you already have says who runs a service or where, not what it is for, so read that grouping with care.') : null);
       search.hidden = shown.journeys.length <= FEW;
       if (search.hidden) state.find = find.value = '';
-      put(at.rows, shown.declared ? rows(shown, now) : el('ul', { class: 'rows' }, shown.ways.map(j => row(j, key, now, { way: true }))));
+      put(at.rows, shown.declared ? rows(shown, now) : el('ul', { class: 'rows' }, shown.ways.map(j => row(j, key, now))));
       const asks = state.allAsks ? reading.asks : reading.asks.slice(0, 4);
       put(at.asks, asks.length ? el('ol', { class: 'asks' }, asks.map(a => el('li', {}, el('b', {}, a.what), el('span', {}, a.why)))) : el('p', { class: 'quiet' }, 'Nothing to decide from what teia sees.'),
         asks.length < reading.asks.length ? el('button', { type: 'button', class: 'btn', onclick: () => { state.allAsks = true; render(); } }, `Show ${reading.asks.length - asks.length} more`) : null);
@@ -752,14 +966,14 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       if ([...pick.options].map(o => o.value).join('\n') !== names.join('\n')) pick.replaceChildren(...names.map(n => el('option', { value: n }, n)));
       pick.disabled = names.length < 2;
       pick.value = current;
-      document.title = current ? `Journeys in words · ${current} · teia` : 'Journeys in words · teia';
+      if (!opened) document.title = current ? `Journeys in words · ${current} · teia` : 'Journeys in words · teia';
     }
     function setCluster(name) {
       visit++;
       es?.close(); es = null;
-      Object.assign(state, { cluster: name, snap: null, changes: [], earlier: { state: 'loading' }, connected: false, asked: false, error: '' });
+      Object.assign(state, { cluster: name, snap: null, changes: [], earlier: { state: 'loading' }, connected: false, asked: false, error: '', shown: undefined, seenAt: '' });
       lastHeadline = '';
-      remember(); render(); start(); lookBack();
+      remember(); render(); start(); if (!opened) lookBack();
     }
 
     const hold = () => { held = true; }, release = () => later(() => { held = false; if (waiting) { waiting = false; render(); } }, 0);
@@ -770,18 +984,21 @@ h3 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || search.hidden || ['INPUT', 'TEXTAREA', 'SELECT'].includes(root.activeElement?.tagName)) return;
       event.preventDefault(); find.focus();
     }, { signal: aborter.signal });
-    const ticker = setInterval(renderStatus, 1000), hourly = setInterval(lookBack, 3_600_000);
+    const ticker = setInterval(renderStatus, 1000), hourly = opened ? 0 : setInterval(lookBack, 3_600_000);
+    const resized = new ResizeObserver(drawWires);
+    if (opened) resized.observe(walk);
 
     render();
     get('clusters').then(all => { state.clusters = (Array.isArray(all?.clusters) ? all.clusters : []).map(c => String(c?.name ?? '')).filter(Boolean); renderCluster(); }).catch(() => { /* one scope */ });
-    start(); lookBack();
+    start();
+    if (!opened) lookBack();
 
     return {
-      destroy() { aborter.abort(); es?.close(); clearInterval(ticker); clearInterval(hourly); timers.forEach(clearTimeout); root.replaceChildren(); },
+      destroy() { aborter.abort(); es?.close(); resized.disconnect(); clearInterval(ticker); clearInterval(hourly); timers.forEach(clearTimeout); root.replaceChildren(); },
     };
   }
 
-  const TeiaAnswer = { read, answer, sight, sentence, felt, purpose, plain, borrowed, asText, list, count, capital, percent, ORDER, STATE_WORD, mount };
+  const TeiaAnswer = { read, wayIn, title, verdict, reach, calledBy, stepsOf, callSays, calm, answer, sight, sentence, felt, purpose, plain, borrowed, asText, list, count, capital, percent, ORDER, STATE_WORD, mount };
   if (typeof module === 'object' && module.exports) module.exports = TeiaAnswer;
   else global.TeiaAnswer = TeiaAnswer;
 })(typeof window !== 'undefined' ? window : globalThis);
