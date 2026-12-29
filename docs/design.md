@@ -60,5 +60,8 @@ differs keeps a heavy outline; what did not change is muted. The "+" and the das
 - **Plain words.** Name the component, the source and the rule. No hype, no exclamation marks, no "smart".
 - **An empty state says what will appear and what to do.** The empty map draws the grammar it will use.
 
+The [design gallery](../design/README.md) shows the component in every state, its tokens and controls, and proposals
+that are not in the product.
+
 `internal/api/design-rules.test.mjs` checks the rules a stylesheet can break: health colors only on health states,
 dashes only on what is only declared, none of the excluded decoration, and the grammar's contrast in every theme.

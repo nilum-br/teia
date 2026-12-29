@@ -20,8 +20,9 @@ build/
 plugins/grafana/dist
 plugins/grafana/src/teia/teia-ui.js
 
-# Documentation
+# Documentation, and the design gallery (never shipped)
 docs/
+design/
 /*.md
 
 # Extra CA certificates for TLS-inspecting proxies: only *.crt is used, and
