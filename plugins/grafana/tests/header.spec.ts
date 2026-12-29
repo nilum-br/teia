@@ -205,6 +205,27 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('the title of the frame ends inside it, whole when it fits', async ({ page }) => {
+  const long = LONG.repeat(4);
+  const root = await openPage(page, relabel(i => i % 2 ? long + 'europe' : i % 4 ? long + 'america' : 'checkout'));
+  await root.locator('#filterBtn').click();
+  const pick = (journey: string) => root.locator('#filterPanel').locator(`[data-filter-key='${JSON.stringify(['journey', journey])}']`).click();
+  await pick('checkout');
+  const name = root.locator('#viewport .frame-name');
+  await expect(name).toHaveText('checkout');
+  await expect(name.locator('title')).toHaveCount(0);
+  for (const journey of [long + 'europe', long + 'america']) await pick(journey);
+  await page.keyboard.press('Escape');
+  await expect(root.locator('.fchip')).toHaveCount(3);
+  for (const text of await root.locator('#viewport :is(.frame-name, .frame-stats)').all()) {
+    expect(await text.evaluate(e => {
+      const frame = e.parentElement!.querySelector<SVGRectElement>('.frame')!.getBBox(), own = (e as SVGTextElement).getBBox();
+      return frame.x + frame.width - own.x - own.width;
+    })).toBeGreaterThan(0);
+  }
+  await expect(name.locator('title')).toContainText(long + 'america');
+});
+
 test('a great many filters scroll, with Clear all and the map still in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const root = await openPage(page, relabel(i => `journey-number-${i}`, 40));
