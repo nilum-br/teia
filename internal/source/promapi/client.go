@@ -185,7 +185,8 @@ func RedactURL(raw string) string {
 // RedactError keeps credentials out of a *url.Error. net/http masks the
 // password on transport errors, but a URL that fails to parse is quoted
 // whole, and the parser may quote a piece of a malformed password ("invalid
-// port"), so that detail is dropped when the URL has userinfo.
+// port"), so that detail is dropped when the URL has userinfo. The query string
+// goes too: an encoded PromQL or LogQL query hides the cause that follows it.
 func RedactError(err error) error {
 	var uerr *url.Error
 	if !errors.As(err, &uerr) {
@@ -194,7 +195,7 @@ func RedactError(err error) error {
 	if uerr.Op == "parse" && strings.Contains(uerr.URL, "@") {
 		return fmt.Errorf("invalid URL %s", RedactURL(uerr.URL))
 	}
-	uerr.URL = RedactURL(uerr.URL)
+	uerr.URL, _, _ = strings.Cut(RedactURL(uerr.URL), "?")
 	return err
 }
 

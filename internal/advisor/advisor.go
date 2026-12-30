@@ -13,6 +13,7 @@ import (
 	"github.com/nilum-br/teia/internal/graph"
 	"github.com/nilum-br/teia/internal/model"
 	"github.com/nilum-br/teia/internal/source"
+	"github.com/nilum-br/teia/internal/source/query"
 )
 
 // Input is everything a rule may look at.
@@ -250,6 +251,9 @@ func unresolvedAddress(in Input) []model.Finding {
 		}
 		if inventory {
 			f.Detail = "The address is not in any inventory source, so it is probably outside the platform teia watches (a VM, a laptop, another cluster)."
+			if in.hasSourceType("kubernetes") {
+				f.Detail += " If it calls many services a few times a minute, it is probably the node running Kubernetes health checks: leave those lines out of the access log query."
+			}
 			f.Fix = &model.Fix{
 				Summary:  "Name it with an alias, and declare it in a flows file if the communication is expected.",
 				Language: "yaml",
@@ -419,7 +423,7 @@ func unknownCallers(in Input) []model.Finding {
     - name: access-logs
       dialect: loki
       url: http://loki:3100
-      query: sum by (service, remote_addr) (rate({service="` + id + `"} | json [$window]))
+      query: sum by (service, remote_addr) (rate({service="` + id + `"} | json | __error__="" | ` + query.DropPort + ` [$window]))
       from: remote_addr
       fromAddress: true
       to: service
@@ -500,7 +504,9 @@ func errorsUnmeasured(in Input) []model.Finding {
 	}
 	queries := map[string]bool{}
 	for _, st := range in.Statuses {
-		if strings.HasSuffix(st.Type, "-query") {
+		// What a failing source saw before is kept without its numbers: its
+		// errors query may be fine, and source-error already says what is wrong.
+		if strings.HasSuffix(st.Type, "-query") && !st.Retained {
 			queries[st.Name] = true
 		}
 	}

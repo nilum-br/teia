@@ -221,3 +221,14 @@ func TestErrorsUnmeasuredAsksForTheQuery(t *testing.T) {
 		t.Fatalf("want one finding for the query source: %+v", fs)
 	}
 }
+
+// While Loki fails, what it saw before is kept without numbers. That is no
+// reason to ask for an errors query the source may already have.
+func TestErrorsUnmeasuredIgnoresAFailingSource(t *testing.T) {
+	g := &graph.Graph{Edges: map[string]*model.Edge{
+		"app-a->app-b": {From: "app-a", To: "app-b", ErrorsUnknown: true, Sources: []string{"loki/logs"}},
+	}}
+	if fs := errorsUnmeasured(Input{Graph: g, Statuses: []model.SourceStatus{{Name: "loki/logs", Type: "loki-query", State: model.SourceError, Retained: true}}}); len(fs) != 0 {
+		t.Fatalf("want nothing for a failing source: %+v", fs)
+	}
+}

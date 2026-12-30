@@ -33,6 +33,13 @@ const (
 	Loki       Dialect = "loki"
 )
 
+// DropPort is the LogQL stage that leaves only the address in remote_addr.
+// Servers written in Go, Node or Java often log "address:port", and every new
+// connection has another port: grouped by it, a caller that does not reuse
+// connections becomes hundreds of series, and Loki refuses the query beyond
+// max_query_series (500 by default).
+const DropPort = "label_format remote_addr=`{{regexReplaceAll \"^([0-9.]+|[[].+[]]):[0-9]+$\" .remote_addr \"$1\"}}`"
+
 // Config maps a query's labels to an edge.
 type Config struct {
 	Dialect Dialect
