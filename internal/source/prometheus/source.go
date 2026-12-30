@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -410,11 +411,45 @@ func (s *Source) denied(err *promapi.DeniedError) source.Observation {
 	return source.Observation{Degraded: true, Message: "access denied", Findings: []model.Finding{s.deniedFinding(err)}}
 }
 
+// inWindow drops the series that did not move in the window. An exporter keeps
+// a counter for as long as it runs, so a call that stopped hours ago still has
+// a series, with a rate of zero. Where the counter is of new connections, zero
+// is not enough: the bytes must have stopped too, and without a byte series
+// the edge stays.
+func (s *Source) inWindow(ctx context.Context, p *Preset, w window, series []promapi.Sample) ([]promapi.Sample, error) {
+	moved := func(r promapi.Sample) bool { return r.Value > 0 }
+	if !slices.ContainsFunc(series, func(r promapi.Sample) bool { return !moved(r) }) {
+		return series, nil
+	}
+	bytes := map[string]float64{}
+	if p.Activity != nil {
+		activity, err := s.client.QueryAt(ctx, p.Activity(w.promql), w.at)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range activity {
+			bytes[seriesKey(a.Metric)] += a.Value
+		}
+	}
+	var out []promapi.Sample
+	for _, r := range series {
+		carried, measured := bytes[seriesKey(r.Metric)]
+		if moved(r) || p.Activity != nil && (carried > 0 || !measured) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 // runPreset adds one preset's edges to obs and returns how many it found.
 // obs is only touched once the request and failure queries have succeeded;
 // latency is optional, so its failure (latencyErr) keeps the edges.
 func (s *Source) runPreset(ctx context.Context, p *Preset, w window, obs *source.Observation) (found int, latencyErr error, err error) {
 	requests, err := s.client.QueryAt(ctx, p.Requests(w.promql), w.at)
+	if err != nil {
+		return 0, nil, err
+	}
+	requests, err = s.inWindow(ctx, p, w, requests)
 	if err != nil {
 		return 0, nil, err
 	}

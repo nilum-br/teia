@@ -73,6 +73,13 @@ It prints what it found per source and a starting `teia.yaml`.
 | `hubble-tcp`, `hubble-http` | `hubble_tcp_flags_total{flag="SYN"}` / `hubble_http_requests_total` | `source_workload` → `destination_workload` | Needs `labelsContext` workload labels in the Hubble metrics config. |
 | `retina` | `networkobservability_adv_forward_count` | `source_workload_name` → `destination_workload_name` | Needs remote context (`MetricsConfiguration`). |
 
+A call is seen when its counter moved in the window. An exporter keeps the counter of a call that stopped, so a rate of
+zero does not count. `istio-tcp` and `linkerd-tcp` count new connections, and a pooled connection may open once and
+carry calls for hours: there, bytes moving in the window count as well.
+
+In Istio ambient mode, errors and latency exist only where a waypoint handles the traffic. Without one, ztunnel reports
+connections, so teia draws the calls and says it cannot tell their health.
+
 ### Latency
 
 Four presets also read a duration histogram, so edges carry how long calls take (p50 and p95, in milliseconds,

@@ -3,9 +3,11 @@ package prometheus
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -267,6 +269,38 @@ func TestPresetsReadTheirLabels(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s %v = %q, want %q", c.preset, c.labels, got, c.want)
 		}
+	}
+}
+
+// An exporter keeps the counter of a call that stopped, at a rate of zero.
+func TestStoppedCallsAreNotSeen(t *testing.T) {
+	http := func(from, to, rate string) string {
+		return `{"metric":{"source_workload":"` + from + `","destination_workload":"` + to + `","request_protocol":"http"},"value":[0,"` + rate + `"]}`
+	}
+	tcp := func(from, to, rate string) string {
+		return `{"metric":{"source_workload":"` + from + `","destination_workload":"` + to + `"},"value":[0,"` + rate + `"]}`
+	}
+	srv := fakeProm(t, map[string]string{
+		"rate(istio_requests_total":               http("web", "orders", "2") + "," + http("web", "retired", "0") + "," + http("unknown", "retired", "0"),
+		"rate(istio_tcp_connections_opened_total": tcp("orders", "new", "1") + "," + tcp("orders", "pooled", "0") + "," + tcp("orders", "gone", "0") + "," + tcp("orders", "unmeasured", "0"),
+		"rate(istio_tcp_sent_bytes_total":         tcp("orders", "pooled", "640") + "," + tcp("orders", "gone", "0"),
+	}, 0)
+	defer srv.Close()
+	obs, err := New("prometheus", Config{URL: srv.URL, Presets: []string{"istio", "istio-tcp"}}).Discover(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := edges(obs)
+	for _, want := range []string{"web->orders", "orders->new", "orders->pooled", "orders->unmeasured"} {
+		if _, ok := got[want]; !ok {
+			t.Errorf("%s is missing", want)
+		}
+	}
+	if len(got) != 4 {
+		t.Errorf("edges = %v, want 4: a call that stopped is not seen", slices.Sorted(maps.Keys(got)))
+	}
+	if len(obs.UnknownCallers) != 0 {
+		t.Errorf("unknown callers = %v, want none", obs.UnknownCallers)
 	}
 }
 

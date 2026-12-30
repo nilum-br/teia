@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -125,6 +126,8 @@ func (s *Source) Discover(ctx context.Context) (source.Observation, error) {
 		}
 		return obs, fmt.Errorf("%s query: %w", s.cfg.Dialect, err)
 	}
+	// A counter outlives its calls: a rate of zero is a call that did not happen.
+	samples = slices.DeleteFunc(samples, func(smp promapi.Sample) bool { return smp.Value == 0 })
 	if len(samples) == 0 {
 		obs.Degraded = true
 		obs.Message = "the query returned no series in the window"
