@@ -91,8 +91,17 @@ Pergunte ao teia o que os sistemas de lá oferecem. Ele só consulta e sugere a 
 
 ```sh
 kubectl -n teia exec deploy/teia -- teia detect --kubernetes \
-  --prometheus http://prometheus-operated.monitoring:9090 --tempo http://tempo.monitoring:3200
+  --prometheus http://prometheus-operated.monitoring:9090 --tempo http://tempo.monitoring:3200 \
+  --loki http://loki.monitoring:3100
 ```
+
+Se o Tempo ou o Loki responder 401, ele provavelmente separa os dados por cliente (tenant). Peça o nome a quem cuida
+dele e acrescente `--tempo-header "X-Scope-OrgID: nome"` ou `--loki-header "X-Scope-OrgID: nome"`.
+
+**Loki:** o teia precisa de um log de acesso com o IP de quem chamou, e a consulta sugerida é só um começo. Ajuste ao
+formato do log de lá e tire as verificações de saúde do Kubernetes, por exemplo com `| path !~ "/healthz|/readyz"`. Sem
+isso, elas aparecem como um cliente desconhecido que chama tudo. Veja
+[Access logs in Loki](sources.md#access-logs-in-loki).
 
 Copie o que funcionou para `config.sources`, uma fonte por vez, e rode
 `helm upgrade teia ./charts/teia -n teia -f pilot-values.yaml`. Depois de cada uma, veja a aba **Sources** e pergunte
@@ -170,5 +179,9 @@ Apague também a imagem do registro e as telas salvas.
   histórico e remoção.
 - **Testado com Istio 1.32.2 de verdade:** com sidecar, e sem sidecar (ambient) com e sem waypoint. Chamadas e erros
   bateram com o Prometheus; a latência apareceu, mas não foi comparada.
-- **Não testado:** envio a um registro (a imagem foi carregada direto no nó), Linkerd, Tempo, Loki, NetworkPolicy, um
-  cluster com muitos serviços e um ambiente de cliente.
+- **Testado com Tempo 3.1.2 e Loki 3.7.11 de verdade**, em um cluster kind, os dois com tenant obrigatório e os logs
+  coletados dos pods pelo Alloy: chamadas, tráfego e erros bateram com o log, e um serviço sem rastreamento apareceu
+  só pelo log. Também: pod recriado, tráfego parado, Tempo
+  ou Loki fora do ar, tenant errado e uma NetworkPolicy que limita o que o teia alcança. A latência não foi comparada.
+- **Não testado:** envio a um registro (a imagem foi carregada direto no nó), Linkerd, um cluster com muitos serviços e
+  um ambiente de cliente.

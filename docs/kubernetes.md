@@ -113,6 +113,9 @@ the sources that work, ready to paste under `config.sources`:
 kubectl -n teia exec deploy/teia -- teia detect --prometheus http://prometheus-operated.monitoring:9090 --kubernetes
 ```
 
+A Tempo or Loki that answers HTTP 401 usually wants a tenant: add `--tempo-header "X-Scope-OrgID: my-tenant"` or
+`--loki-header "X-Scope-OrgID: my-tenant"`.
+
 **3. Install.**
 
 ```sh

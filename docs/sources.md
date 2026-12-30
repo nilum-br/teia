@@ -35,7 +35,8 @@ sources:
     - name: access-logs        # names callers nothing else can
       dialect: loki
       url: http://loki:3100
-      query: sum by (service, remote_addr) (rate({namespace=~".+"} | json | __error__="" [$window]))
+      # label_format drops the caller's port: see "Access logs in Loki" below
+      query: sum by (service, remote_addr) (rate({namespace=~".+"} | json | __error__="" | label_format remote_addr=`{{regexReplaceAll "^([0-9.]+|[[].+[]]):[0-9]+$" .remote_addr "$1"}}` [$window]))
       from: remote_addr
       fromAddress: true
       to: service
@@ -58,7 +59,33 @@ and uses all of them. To see what a platform offers before writing any config:
 teia detect --prometheus http://prometheus:9090 --tempo http://tempo:3200 --loki http://loki:3100 --kubernetes
 ```
 
-It prints what it found per source and a starting `teia.yaml`.
+It prints what it found per source (on stderr) and a starting `teia.yaml` (on stdout, so `> teia.yaml` keeps only the
+config). A source that did not answer is left out.
+
+A Tempo or Loki with several tenants refuses requests without one (HTTP 401). Pass it per backend, as many times as
+needed; `--prometheus-header` exists too:
+
+```sh
+teia detect --tempo http://tempo:3200 --tempo-header "X-Scope-OrgID: my-tenant" \
+            --loki http://loki:3100 --loki-header "X-Scope-OrgID: my-tenant"
+```
+
+The tenant goes into the suggested config. Any other header may be a credential, so teia writes an environment
+variable in its place. What you type stays in your shell history: read tokens from a variable.
+
+## Access logs in Loki
+
+Two things in real logs break a query that works in a test:
+
+- **The caller's port.** Many servers log `10.1.2.3:51234`, and each new connection has another port. Grouped by that,
+  one caller that does not reuse connections becomes hundreds of series, and Loki refuses the query (`maximum number of
+  series (500) reached`). The `label_format` stage above keeps only the address. Put it in `errors` and `latency` too.
+- **Kubernetes health checks.** They come from the node, not from a service, so they show up as one unknown client that
+  calls everything. Leave them out by what your log has: `| path !~ "/healthz|/readyz"` or
+  `| user_agent !~ "kube-probe.*"`.
+
+The log also has to hold the address of the pod that called. Behind an ingress or a load balancer, `remote_addr` is the
+proxy's.
 
 ## Presets
 

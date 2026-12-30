@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -181,5 +182,12 @@ func TestErrorsDoNotLeakURLPasswords(t *testing.T) {
 		if strings.Contains(err.Error(), "s3") {
 			t.Errorf("error leaks the password: %v", err)
 		}
+	}
+}
+
+func TestRedactErrorLeavesTheCauseReadable(t *testing.T) {
+	err := RedactError(&url.Error{Op: "Get", URL: "http://loki:3100/loki/api/v1/query?query=sum+by+%28app%29", Err: errors.New("connection refused")})
+	if want := `Get "http://loki:3100/loki/api/v1/query": connection refused`; err.Error() != want {
+		t.Errorf("got %q, want %q", err, want)
 	}
 }

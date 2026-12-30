@@ -41,6 +41,7 @@ Usage:
   teia discover [--config teia.yaml] [--output text|json] [--fail-on SEVERITY]
                                          run one discovery round and print the report
   teia detect   [--prometheus URL] [--tempo URL] [--loki URL] [--kubernetes] [--docker]
+                [--prometheus-header|--tempo-header|--loki-header 'Name: value']
                                          probe what the platform already runs and print a starting config
   teia export matrix [--config teia.yaml] [--lang pt-BR] [--declared-only]
                                          flow matrix (CSV) for firewall and security reviews
